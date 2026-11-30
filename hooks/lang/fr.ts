@@ -260,7 +260,7 @@ export const fr: Strings = {
   att: {
     review: 'des tests ont été affaiblis avant l’exécution réussie',
     unchecked: 'code modifié, aucune vérification réussie ensuite',
-    shell: n => `${n} fichiers modifiés par une commande shell, pas par une édition`,
+    shell: n => `fichiers modifiés sans outil d’édition : ${n}`,
     delegated: 'travail de sous-agent sans exécution de tests réussie',
     wide: n => `${n} fichiers modifiés`,
     person: { low: 'Fable voit un petit choix fait à votre place', some: 'Fable voit un choix que vous voudrez peut-être faire vous-même', high: 'Fable voit un choix qui vous revient' },

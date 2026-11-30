@@ -548,7 +548,20 @@ test('only files no edit tool named count as changed by the shell', async ($, on
   expect((await $.classic.Stop({ ...STOP })).block).toBeUndefined()
   const ui = await $.ui.mount(PANE)
   expect(await ui.find({ type: 'Text', text: '  needs your attention: 30%' })).toBeTruthy()
-  expect(await ui.find({ type: 'Text', text: '    1 files changed by a shell command, not an edit' })).toBeTruthy()
+  expect(await ui.find({ type: 'Text', text: '    files changed without an edit tool: 1' })).toBeTruthy()
+})
+
+test('with Fable turned off on purpose, a checked turn needs nothing', async ($, on) => {
+  const clock = mock.clock(on)
+  engine(on)
+  withOptions(on, { advisorMode: 'gate' })
+  await start($)
+  await $.tool.call({ tool: 'Edit', file_path: '/repo/src/parser.ts', old_string: 'a', new_string: 'b' })
+  await $.tool.call({ tool: 'Bash', command: 'npm test' })
+  await clock.settle()
+  expect((await $.classic.Stop({ ...STOP })).block).toBeUndefined()
+  const ui = await $.ui.mount(PANE)
+  expect(await ui.find({ type: 'Text', text: '  needs your attention: 0%' })).toBeTruthy()
 })
 
 test('files a shell edit changed reach Fable beside the ones edit tools changed', async ($, on) => {

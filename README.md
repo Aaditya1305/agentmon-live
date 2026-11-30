@@ -164,6 +164,7 @@ On another machine, forward the port under the same number and open the same add
 - **Know when to step in.** It raises a waiting approval, a stuck subagent or a failure loop. Press `i` and it drafts the follow-up question for you.
 - **Keep keys off GitHub.** Clicked "don't ask again" on a `curl` with your API token? It now sits in plain text in `.claude/settings.local.json`. AgentMon says so, in red when git would commit the file.
 - **Trust "done".** Claude says all tests pass? AgentMon checks, and sends it back if they don't.
+- **Know what to read.** Each finished turn gets an attention score from 0 to 100 with its reasons, such as code edited with no passing check after it, weakened tests, or a choice that should be yours. Below 30 is calm, from 60 the turn needs you. It only informs: it never holds up a stop.
 - **It learns your project.** It remembers flaky tools and recurring errors across sessions, and spots drift in your CLAUDE.md.
 - **Measure it.** `/agentmon bench` compares your sessions with and without AgentMon.
 
@@ -183,7 +184,7 @@ One page, with a rail that moves between its sections: [Overview](#overview) · 
 
 ### Overview
 
-Context, quotas, cache hits, cost and turns measured against their limits or your usual sessions, coloured good or bad. Pins move on a change and shake slightly while the page is connected.
+Context, quotas, cache hits, cost and turns measured against their limits or your usual sessions, coloured good or bad. Pins move on a change and shake slightly while the page is connected. The top bar shows the last turn's attention score beside the done gate's result, the session list shows it per session, and the turn clock per turn.
 
 ![Top band: dials for context, quotas and cache hits, rulers for cost, turns and time blocked on you, and a bar splitting tokens in and out](docs/web/band.png)
 
@@ -297,7 +298,7 @@ This is an early preview: metric names and labels may still change. The [guide](
 
 ## More
 
-- [Guide](docs/guide.md): every section of the pane, all commands and options, the done gate, the file-size guide, learning, the debug log and the self benchmark.
+- [Guide](docs/guide.md): every section of the pane, all commands and options, the done gate, the [attention score](docs/guide.md#what-it-shows), the file-size guide, learning, the debug log and the self benchmark.
 - [Develop](docs/develop.md): build, test, and see the real pane from a script.
 
 Developed by [vchaindz](https://github.com/vchaindz). [Apache License 2.0](LICENSE).

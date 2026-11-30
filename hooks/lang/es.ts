@@ -260,7 +260,7 @@ export const es: Strings = {
   att: {
     review: 'se debilitaron pruebas antes de la ejecución superada',
     unchecked: 'código editado, sin comprobación superada después',
-    shell: n => `${n} archivos cambiados por un comando de shell, no por una edición`,
+    shell: n => `archivos cambiados sin herramienta de edición: ${n}`,
     delegated: 'trabajo de subagente sin una ejecución de pruebas superada',
     wide: n => `${n} archivos editados`,
     person: { low: 'Fable ve una decisión pequeña tomada por ti', some: 'Fable ve una decisión que quizá quieras tomar tú', high: 'Fable ve una decisión que te corresponde' },

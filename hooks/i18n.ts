@@ -267,7 +267,7 @@ const en = {
   att: {
     review: 'tests were weakened before the green run',
     unchecked: 'code edited, no passing check after it',
-    shell: (n: number) => `${n} files changed by a shell command, not an edit`,
+    shell: (n: number) => `files changed without an edit tool: ${n}`,
     delegated: 'subagent work with no passing test run',
     wide: (n: number) => `${n} files edited`,
     person: { low: 'Fable sees a small choice made for you', some: 'Fable sees a choice you may want to own', high: 'Fable sees a choice you should own' },

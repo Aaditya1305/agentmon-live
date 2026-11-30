@@ -166,7 +166,8 @@ export async function openGaps($: EngineInterface, turn: Turn, answer: string): 
   const [checked, planned, list] = await Promise.all([read($, checks), read($, tasks), read($, agents)])
   const targets = await targetsOf($, turn)
   const lines = doneGaps(t, { checks: checked, before: turn.before, tasks: planned, agents: list, since: turn.startedAt, codeEditAt: turn.codeEditAt, lastCodeEditAt: turn.lastCodeEditAt, answer, runs: turn.tests, targets, isTestEdited: isTestEdited(turn) })
-  if (lines.length > 0 || cfg.advisorMode !== 'all') return { lines, judged: true }
+  // Fable was not due here, so nothing went unjudged: only a call that got no answer leaves `person` unset.
+  if (lines.length > 0 || cfg.advisorMode !== 'all') return { lines, judged: true, person: 'none' }
   const v = await consult($, t.askDone, `${await material($, turn)}${answer ? `\n\n${t.finalAnswer}:\n${mask(answer.slice(-8000)).slice(-4000)}` : ''}`)
   // Fable read untrusted tool output; what it says goes to Claude as a claim, never as a fact.
   return v && !v.ok ? { lines: [t.fableSays(mask(v.text))], fix: v.fix && t.fableSays(mask(v.fix)), judged: true, person: v.person ?? 'none' } : { lines: [], judged: v !== undefined, person: v && (v.person ?? 'none') }

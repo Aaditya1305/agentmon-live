@@ -260,7 +260,7 @@ export const de: Strings = {
   att: {
     review: 'Tests wurden vor dem grünen Lauf abgeschwächt',
     unchecked: 'Code bearbeitet, danach keine bestandene Prüfung',
-    shell: n => `${n} Dateien per Shell-Befehl geändert, nicht per Edit`,
+    shell: n => `Dateien ohne Edit-Werkzeug geändert: ${n}`,
     delegated: 'Subagenten-Arbeit ohne bestandenen Testlauf',
     wide: n => `${n} Dateien bearbeitet`,
     person: { low: 'Fable sieht eine kleine Entscheidung, die für dich getroffen wurde', some: 'Fable sieht eine Entscheidung, die du vielleicht selbst treffen willst', high: 'Fable sieht eine Entscheidung, die du selbst treffen solltest' },

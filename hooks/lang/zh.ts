@@ -259,7 +259,7 @@ export const zh: Strings = {
   att: {
     review: '测试在通过运行之前被削弱',
     unchecked: '代码已编辑，之后没有通过的检查',
-    shell: n => `${n} 个文件由 shell 命令修改，不是通过编辑`,
+    shell: n => `未经编辑工具修改的文件：${n}`,
     delegated: '子代理的工作没有通过的测试运行',
     wide: n => `编辑了 ${n} 个文件`,
     person: { low: 'Fable 看到一个替你做的小选择', some: 'Fable 看到一个你也许想自己做的选择', high: 'Fable 看到一个应由你做的选择' },
