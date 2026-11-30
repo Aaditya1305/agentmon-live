@@ -43,6 +43,14 @@ test('findCheck reads Gradle tasks with a project path, flags and the Windows wr
     ['./gradlew clean', undefined],
     ['./gradlew :app:testClasses', undefined],
     ['./gradlew buildEnvironment', undefined],
+    ['./gradlew -x lint build', 'build'],
+    ['./gradlew -x test assembleDebug', 'build'],
+    ['./gradlew --exclude-task=test assembleDebug', 'build'],
+    ['./gradlew :test', 'test'],
+    ['./gradlew :build', 'build'],
+    ['./gradlew :check', 'test'],
+    ['./gradlew test-utils:assemble', 'build'],
+    ['./gradlew lint-rules:assemble', 'build'],
   ]
   for (const [command, kind] of kinds) expect([command, findCheck(command)?.kind]).toEqual([command, kind])
 })
