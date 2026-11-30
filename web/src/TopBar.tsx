@@ -3,7 +3,8 @@ import { Fragment, useMemo } from 'react'
 import { Check, ChevronDown, Command, Monitor, Moon, PanelRightClose, PanelRightOpen, Star, Sun, X } from 'lucide-react'
 
 import type { WebSnapshot } from '../../types/index'
-import { dur, sessionNames, stateOf, time } from './format.ts'
+import { attentionTone, dur, sessionNames, stateOf, time } from './format.ts'
+import { toneVar } from './ui/Pill.tsx'
 import { fill } from './kpi.ts'
 import { labelsOf, type Page } from './labels.ts'
 import { shapeView } from './view.ts'
@@ -38,11 +39,15 @@ function StateDot({ s, p }: { s: WebSnapshot; p: Page }) {
   return s.v === 1 ? <i className={`state-dot ${hasNoSignal(st, s.session.id) ? 'silent' : stateOf(s)}`} title={stateWord(s, p, st)} aria-hidden /> : null
 }
 
+// A result from before this prompt says nothing about the turn under way.
+const currentGate = (x: WebSnapshot | undefined) => (x?.gate && x.gate.at >= (x.main.turnAt ?? 0) ? x.gate : undefined)
+
 // What sets a session apart in the list, besides its folder.
 function detailOf(x: WebSnapshot, p: Page, st: State): string {
   if (x.v !== 1) return ''
   const urgent = x.focus.filter(f => f.isUrgent).length
-  return [x.session.place === 'sandbox' ? p.sandbox : '', stateWord(x, p, st), x.main.model, urgent ? `${p.events}: ${urgent}` : '', x.build ?? ''].filter(Boolean).join(' · ')
+  const score = currentGate(x)?.score
+  return [x.session.place === 'sandbox' ? p.sandbox : '', stateWord(x, p, st), x.main.model, urgent ? `${p.events}: ${urgent}` : '', score === undefined ? '' : `${p.attention} ${score}%`, x.build ?? ''].filter(Boolean).join(' · ')
 }
 
 // With several sessions the working directory is the switch between them.
@@ -124,8 +129,7 @@ export function TopBar({ s, p }: { s: WebSnapshot | undefined; p: Page }) {
   const isSilent = live !== undefined && st.silent.has(live.session.id)
   const isLive = now === 'active' && !isSilent
   const state = st.isDown ? { text: <><X size={12} aria-hidden /><span title={st.isRefused ? p.refused : p.disconnected}>{p.disconnectedWord}</span></>, cls: 'text-bad', dot: 'var(--bad)' } : isSilent ? { text: p.noSignal, cls: 'text-warn', dot: 'var(--warn)' } : live && now === 'waiting' ? { text: stateWord(live, p, st), cls: 'text-signal', dot: 'var(--signal-bright)' } : isLive ? { text: p.live, cls: 'text-good', dot: 'var(--good)' } : { text: p.idle, cls: 'text-ink-3', dot: 'var(--ink-3)' }
-  // A result from before this prompt says nothing about the turn under way.
-  const gate = live?.gate && live.gate.at >= (live.main.turnAt ?? 0) ? live.gate : undefined
+  const gate = currentGate(live)
   const themeLabel = { auto: p.themeAuto, dark: p.themeDark, light: p.themeLight }[st.theme]
   const ThemeIcon = { auto: Monitor, dark: Moon, light: Sun }[st.theme]
   return (
@@ -141,6 +145,7 @@ export function TopBar({ s, p }: { s: WebSnapshot | undefined; p: Page }) {
         {live ? <span className="text-[13px] font-bold text-signal">{live.main.model}{live.main.effort ? ` (${live.main.effort})` : ''}</span> : null}
         {s && st.sessions.size > 1 ? <SessionPicker s={s} p={p} sessions={st.sessions} /> : s ? <span className="min-w-0 font-mono text-xs text-ink-2 [overflow-wrap:anywhere] lg:truncate">{whereOf(s)}</span> : null}
         {gate ? <span className={`font-mono text-[11px] whitespace-nowrap ${gate.ok ? 'text-good' : 'text-warn'}`} title={gate.text || undefined} data-testid="gate-chip">{gate.ok ? p.gatePassed : gate.isSent ? p.gateSent : p.gateOpen}</span> : null}
+        {gate?.score !== undefined ? <span className="font-mono text-[11px] whitespace-nowrap" style={{ color: toneVar(attentionTone(gate.score)) }} title={gate.why?.join('\n') || undefined} data-testid="attention-chip">{p.attention} {gate.score}%</span> : null}
         <div className="ml-auto flex min-w-0 items-center gap-2">
           {st.views.views.length ? <ViewPicker p={p} /> : null}
           {live?.isPaneOpen === undefined ? null : (

@@ -60,6 +60,7 @@ export const PAGE_EN = {
   "star": "Star Us",
   "gateSent": "Done gate sent it back",
   "gateOpen": "Done gate: open items",
+  "attention": "Needs you",
   "you": "You",
   "editsAfterGreen": "Files changed after the last passing test run",
   "nothingRunning": "Nothing running.",

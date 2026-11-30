@@ -6,7 +6,8 @@
         { "type": "Stat", "label": "Failed calls", "value": "/trace", "where": [{ "field": "/isFailed", "is": true }], "agg": "count", "format": "count", "warnAt": 1, "badAt": 5 },
         { "type": "Stat", "label": "Tool calls", "value": "/trace", "agg": "count", "format": "count" },
         { "type": "Stat", "label": "Files edited", "value": "/insights/edits", "agg": "count", "format": "count" },
-        { "type": "Stat", "label": "Subagents", "value": "/agents", "agg": "count", "format": "count" } ] },
+        { "type": "Stat", "label": "Subagents", "value": "/agents", "agg": "count", "format": "count" },
+        { "type": "Stat", "label": "Needs you", "value": "/gate/score", "format": "pct", "warnAt": 30, "badAt": 60 } ] },
       { "type": "Row", "children": [
         { "type": "Table", "label": "Failed calls", "rows": "/trace", "where": [{ "field": "/isFailed", "is": true }], "columns": [
           { "label": "Tool", "field": "/tool" },

@@ -125,6 +125,8 @@ export function resultOf(raw: string, l: Pick<Labels, 'result'>): { text: string
 }
 
 // Same line as `isHigh` in hooks/format.ts, so a gauge turns red where Focus starts warning.
+// The done gate's attention score: from 60 a turn needs the person, from 30 it is worth a look.
+export const attentionTone = (score: number | undefined): Tone => (score === undefined ? '' : score >= 60 ? 'bad' : score >= 30 ? 'warn' : 'good')
 export const levelOf = (pct: number | undefined): Tone => (pct === undefined ? '' : pct >= 80 ? 'bad' : pct >= 60 ? 'warn' : 'good')
 
 export function pushPoint(list: readonly number[], value: number, cap: number): number[] {

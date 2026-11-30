@@ -181,7 +181,8 @@ export type LogLine = { at: number; who: string; what: string; result: string; a
 // `ref` names the request a note is about. `text` holds the gaps, one per line; `fix` what would settle them.
 // A done gate result is `done`; `isSent` when it went back to Claude. `check` is the person's own "check now".
 // `isNoStop`: the done gate judged the turn without a Stop hook, so nothing could be sent back.
-export type Note = { kind: 'done' | 'check'; ok?: boolean; text: string; fix?: string; ref?: string; at?: number; isSent?: boolean; isNoStop?: true }
+// `score`: how much of the turn the person should still look at, 0 to 100, and `why`, its three strongest reasons; missing on notes from older versions.
+export type Note = { kind: 'done' | 'check'; ok?: boolean; text: string; fix?: string; ref?: string; at?: number; isSent?: boolean; isNoStop?: true; score?: number; why?: string[] }
 
 export type View = 'git' | 'shell' | 'mcp'
 
@@ -255,8 +256,8 @@ export type TestLine = { before?: string; after?: string }
 export type TestEdit = { path: string; removed: number; skips: number; at: number; changed?: number; lines?: TestLine[] }
 export type TestReview = { files: TestEdit[]; dropped: { command: string; ran: number; skipped: number; ranNow: number; skippedNow: number }[]; isGreen: boolean }
 
-// One turn on the web view's clock; `isLive` while it still runs.
-export type WebTurn = { startedAt: number; wallMs: number; buckets: Record<string, number>; isLive?: boolean; prompt?: string; answer?: string }
+// One turn on the web view's clock; `isLive` while it still runs. `attention`: the done gate's last score for it, when it judged the turn.
+export type WebTurn = { startedAt: number; wallMs: number; buckets: Record<string, number>; isLive?: boolean; prompt?: string; answer?: string; attention?: number }
 
 export type Actor = 'you' | 'model' | 'shell' | 'files' | 'web' | 'browser' | 'agents' | 'skills' | 'hooks' | 'mcp' | 'memory'
 // One model request of the main loop; `ms` is set once its answer is in. With a `note` it is a moment that is no call: a hook's context, a memory file loaded, a typed command.
@@ -308,7 +309,7 @@ export type WebSnapshot = {
   // All but the first three are absent from a session of an older version.
   insights: Pick<Insights, 'slow' | 'big' | 'tokens'> & Partial<Pick<Insights, 'reads' | 'edits' | 'sizes' | 'breakdown' | 'mcpTokens' | 'memoryTokens' | 'session' | 'sessionWall' | 'askedAll'>>
   // The last done gate result. Absent from a session of an older version.
-  gate?: { ok: boolean; text: string; isSent: boolean; at: number } | null
+  gate?: { ok: boolean; text: string; isSent: boolean; at: number; score?: number; why?: string[] } | null
   learned: { bench: BenchRow[] }
 }
 

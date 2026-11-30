@@ -29,6 +29,7 @@ test('a session becomes numbers with no text from it', () => {
   assert.equal(valueOf(m['agentmon.check.failed'], 'kind', 'test'), 1)
   assert.equal(valueOf(m['agentmon.check.failed'], 'kind', 'typecheck'), 0)
   assert.equal(m['agentmon.context.pct'][0].asDouble, 62)
+  assert.equal(m['agentmon.attention'][0].asDouble, 50)
   assert.equal(valueOf(m['agentmon.focus'], 'kind', 'check'), 1)
   assert.equal(m['agentmon.usage.usd'], undefined, 'Claude Code exports its own cost')
   const sent = JSON.stringify(body)

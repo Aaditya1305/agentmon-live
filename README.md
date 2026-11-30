@@ -26,7 +26,7 @@
 
 You can use the [Codex](#codex) or [Kiro Crew](#kiro-crew) setup without running Claude Code. The browser view needs Node.js.
 
-Using Claude Code? AgentMon also checks before it says "done". Its done gate catches unfinished work such as failed checks, stale test results and test runs that selected no tests. Changed assertions and added skips are highlighted for review.
+Using Claude Code? AgentMon also checks before it says "done". Its done gate catches unfinished work such as failed checks, stale test results and test runs that selected no tests. Changed assertions and added skips are highlighted for review. Each result comes with an attention score from 0 to 100: how much of the turn you should still look at, and why.
 
 The done gate, Focus and project learning are Claude Code features. Available monitoring data differs between tools; the installation sections explain what each integration shows.
 
@@ -273,7 +273,7 @@ Commands: `/agentmon`, `advisor`, `check`, `open`, `learn`, `memory`, `bench`, `
 
 AgentMon can send numbers from every session it shows, from Claude Code, Codex, Kiro Crew and sandboxes, as OpenTelemetry metrics. They add what Claude Code's own telemetry does not know:
 
-- done gate verdicts
+- done gate verdicts and attention scores
 - check results, stale checks, weakened tests
 - where turn time went
 - failed and denied calls

@@ -6,9 +6,9 @@ import { addNote } from './advisor'
 import { isDoc, parseTestRules, testCfg } from './gate'
 import { book, newClock, snapshot } from './clock'
 import { EDIT_TOOLS, priceUsd } from './bench'
-import { benchPrompt, checkNow, MIN_TOOLS_FOR_DONE_CHECK, noteShellEdit, noteTestEdit, noteTestRun, noteWorkAtStart, openGaps, resetTurn } from './done'
+import { attentionFor, benchPrompt, checkNow, MIN_TOOLS_FOR_DONE_CHECK, noteShellEdit, noteTestEdit, noteTestRun, noteWorkAtStart, openGaps, resetTurn } from './done'
 import { isTestPath, NOTHING, weakeningOf } from './testreview'
-import type { Turn } from './done'
+import type { Found, Turn } from './done'
 import { debug, debugPath, openDebugLog, saveDebugLog } from './debuglog'
 import { FEEDBACK_TOOL, holdDraft, loadFeedback, registerFeedback } from './feedback'
 import { build, checkRelease, refreshBase, watchBase } from './release'
@@ -112,11 +112,11 @@ async function judgeTurn($: EngineInterface, turn: Turn, answer: string) {
 }
 
 // The verdict in the pane, the log and the debug log; `stop` is false when no Stop hook reached the mod, so nothing could be sent back. True when the gate passed.
-async function recordGate($: EngineInterface, found: { lines: string[]; fix?: string; judged: boolean }, ref: string, isSent: boolean, stop: boolean, stopHook?: boolean) {
+async function recordGate($: EngineInterface, turn: Turn, found: Found, ref: string, isSent: boolean, stop: boolean, stopHook?: boolean) {
   const t = cfg.t
   const ok = found.lines.length === 0
   if (found.judged) {
-    await addNote($, { kind: 'done', ok, text: found.lines.join('\n'), fix: found.fix, ref, at: await $.clock.now(), isSent, ...(stop ? {} : { isNoStop: true as const }) })
+    await addNote($, { kind: 'done', ok, text: found.lines.join('\n'), fix: found.fix, ref, at: await $.clock.now(), isSent, ...(await attentionFor($, turn, found)), ...(stop ? {} : { isNoStop: true as const }) })
     await addLog($, { who: t.gateLog.who, what: ref, result: ok ? t.gateLog.passed : isSent ? t.gateLog.sent : t.gateLog.open })
   }
   void debug($, 'gate', { mode: cfg.advisorMode, gaps: found.lines.length, sent: isSent, judged: found.judged, stopHook, stop })
@@ -1037,7 +1037,7 @@ export const register: Register = on => {
         judgedFor = answer
         try {
           const found = await judgeTurn($, turn, lastAnswer)
-          if (found && (await recordGate($, found, workRef(), false, false))) isPassed = true
+          if (found && (await recordGate($, turn, found, workRef(), false, false))) isPassed = true
           if (isCheckQueued) {
             isCheckQueued = false
             await checkNow($, turn, lastAnswer, workRef())
@@ -1075,7 +1075,7 @@ export const register: Register = on => {
       if (!found) return r
       // A stop that ends a hook-driven continuation is recorded, never sent back again: no loops.
       const isSent = found.lines.length > 0 && !isGateUsed && !e.stop_hook_active
-      if (await recordGate($, found, workRef(), isSent, true, e.stop_hook_active)) isPassed = true
+      if (await recordGate($, turn, found, workRef(), isSent, true, e.stop_hook_active)) isPassed = true
       if (isSent) blockAt = turn.tools
       await benchPrompt($, turn, blockAt, isPassed)
       if (!isSent) return r

@@ -157,6 +157,7 @@
       "star": "Star Us",
       "gateSent": "Done gate sent it back",
       "gateOpen": "Done gate: open items",
+      "attention": "Needs you",
       "you": "You",
       "editsAfterGreen": "Files changed after the last passing test run",
       "notTestedSinceGreen": "Not tested since last green",
@@ -1132,7 +1133,11 @@
     "ok": false,
     "text": "tests failed: npm test",
     "isSent": true,
-    "at": 1793802970000
+    "at": 1793802970000,
+    "score": 50,
+    "why": [
+      "tests failed: npm test"
+    ]
   },
   "isStepsCut": true,
   "steps": [
