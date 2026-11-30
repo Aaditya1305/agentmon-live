@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url'
 
 import { AGENT_ROWS, elapsedOf, endOf, groupLines, linesOf, medianOf, pipsOf, shownItems, sortLines, totalsOf } from '../../web/src/agents.ts'
 import { alertOf, keepEvents, keptEvents, kindOf, nextEvents, splitEvents } from '../../web/src/events.ts'
-import { agentNames, pathIn, blockedOf, callTime, chipsWith, kilo, countWord, editsSinceGreen, lastGreenAt, MAIN_KEY, nextRow, traceResult, whoKey, SECTION_KEYS, parseIds, pushPoint, resultOf, sessionNames, stateOf, tailOf, titleFor, toolGroup, whoOf } from '../../web/src/format.ts'
+import { agentNames, attentionTone, pathIn, blockedOf, callTime, chipsWith, kilo, countWord, editsSinceGreen, lastGreenAt, MAIN_KEY, nextRow, traceResult, whoKey, SECTION_KEYS, parseIds, pushPoint, resultOf, sessionNames, stateOf, tailOf, titleFor, toolGroup, whoOf } from '../../web/src/format.ts'
 import { fileGroups } from '../../web/src/files.ts'
 import { chipCounts, foldAgents, logRows, matchesChip, sameRow, stripOf } from '../../web/src/logrows.ts'
 import { currentOf, sessionOfSlot, silentIds, withLive, withoutSessions, withSnapshot } from '../../web/src/sessions.ts'
@@ -1032,4 +1032,8 @@ test('the views that come with the mod leave nothing out and find all they point
 test('the page\'s own sections are the ones a view may name without blocks', () => {
   const nav = readFileSync(join(ROOT, 'web/src/Nav.tsx'), 'utf8')
   assert.deepEqual([...nav.slice(nav.indexOf('orderSections<Section>(['), nav.indexOf('], view,')).matchAll(/id: '([a-z]+)'/g)].map(m => m[1]), [...BUILT_IN])
+})
+
+test('the attention score is calm below 30, worth a look below 60, then needs the person', () => {
+  assert.deepEqual([undefined, 0, 29, 30, 59, 60, 100].map(attentionTone), ['', 'good', 'good', 'warn', 'warn', 'bad', 'bad'])
 })

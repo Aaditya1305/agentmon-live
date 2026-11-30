@@ -4,6 +4,7 @@ import type { EngineInterface, RenderChildren, RenderElement, RenderInput } from
 import type { Card, Check, Note } from '../types'
 import { ago, breath, clip, clockTime, fit, isHigh, isNewer, kilo, modelName, percent, resetTime, shortPath, callText, smoothBar, spinner, width } from './format'
 import { dropDraft, issueLink, MAX_TEXT, sendDraft, sender, STARS_URL, toggleNamed } from './feedback'
+import { ATTENTION_AT } from './attention'
 import { CATEGORIES } from './i18n'
 import type { Category } from './i18n'
 import { cfg, INIT, isLive, listening, liveStatus, liveTurn, PANE, rank, shapeInsights, VIEWS } from './state'
@@ -471,6 +472,14 @@ async function drawFresh($: EngineInterface, e: RenderInput<'Pane'>) {
           </Text>
           {gaps.map(g => (
             <Text>  {g.startsWith('→') ? g : `- ${g}`}</Text>
+          ))}
+        </Box>
+      )}
+      {verdict?.score !== undefined && (
+        <Box flexDirection="column">
+          <Text color={verdict.score >= ATTENTION_AT ? 'red' : verdict.score >= ATTENTION_AT / 2 ? 'yellow' : 'green'}>  {t.needsYouPct(verdict.score)}</Text>
+          {(verdict.why ?? []).filter(w => !gaps.includes(w)).map(w => (
+            <Text dimColor>    {w}</Text>
           ))}
         </Box>
       )}

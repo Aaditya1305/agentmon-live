@@ -75,7 +75,8 @@ JSON pointers into the session's snapshot (`WebSnapshot` in the plugin's `types/
 | `/usage/ctxPct`, `/usage/ctxTokens` | context use |
 | `/usage/rate` | quota list (`kind`, `pct`) |
 | `/turnCount` | prompts answered |
-| `/turns` | recent turns; `wallMs` per turn for a Sparkline |
+| `/turns` | recent turns; `wallMs` per turn for a Sparkline, `attention` where the done gate scored the turn |
+| `/gate/score`, `/gate/why` | how much of the last judged turn needs the person, 0 to 100 (from 60 it does), and the reasons |
 | `/active` | tool calls running now (`tool`, `what`, `who`) |
 | `/calls` | recent tool calls (`what`, `result`, `who`) |
 | `/trace` | every tool call with its time (`tool`, `what`, `who`, `at`, `ms` once done, `isFailed`) |

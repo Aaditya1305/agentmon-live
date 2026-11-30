@@ -251,6 +251,10 @@ test('approvals over the session, edit times and the done gate reach the page', 
   expect(Object.keys(body.files.editedTimes ?? {})).toEqual(['/w/a.ts'])
   expect(body.log.some(x => x.who === LANGUAGES.en!.gateLog.who)).toBe(true)
   expect(body.gate).toMatchObject({ ok: expect.any(Boolean), isSent: expect.any(Boolean) })
+  // An edit no check ran after: the gate's score says so, on the gate and on the turn it judged.
+  expect(body.gate?.score).toBeGreaterThanOrEqual(40)
+  expect(body.gate?.why?.length).toBeGreaterThan(0)
+  expect(body.turns.at(-1)?.attention).toBe(body.gate?.score)
 })
 
 const TEXT = 'x'.repeat(300)
@@ -280,6 +284,15 @@ const FULL = {
     trace: Array.from({ length: 500 }, (_, i) => ({ id: `toolu_${i}`, at: i, who: 'general-purpose', tool: 'Bash', what: TEXT, ms: 1, isFailed: true, error: TEXT, agentId: 'agent-1234' })),
     steps: [],
 }
+
+test('each turn takes the last gate score from its own time', () => {
+  const turnRing = [10, 20, 30].map(startedAt => ({ startedAt, wallMs: 5, buckets: {} }))
+  const note = (at: number, score: number) => ({ kind: 'done' as const, text: '', at, score, why: [] })
+  // The first turn was sent back and judged again; the last was never judged; a "check now" note has no score.
+  const body = toSnapshot({ ...FULL, turnRing, notes: [note(12, 70), note(19, 20), note(20, 45), { kind: 'check', text: '', at: 31 }] })
+  expect(body.turns.map(x => x.attention)).toEqual([20, 45, undefined])
+  expect(body.gate).toMatchObject({ score: 45, why: [] })
+})
 
 test('a full session stays under the size the server takes', () => {
   expect(JSON.stringify(toSnapshot(FULL)).length).toBeLessThan(1024 * 1024)

@@ -105,6 +105,7 @@ function toResource(id, s, harness, seen, now) {
     sum('agentmon.turns', '{turn}', [[c.turns]]),
     sum('agentmon.turn.time', 'ms', points(c.turnMs)),
     sum('agentmon.gate.verdicts', '{verdict}', points(c.gates)),
+    gauge('agentmon.attention', '%', maybe(s.gate?.score)),
     sum('agentmon.calls.failed', '{call}', points(c.failed)),
     sum('agentmon.calls.denied', '{call}', points(c.denied)),
     gauge('agentmon.check.failed', '1', highest(checks, k => (k.result === 'failed' ? 1 : 0), k => ({ kind: label(k.kind) }))),

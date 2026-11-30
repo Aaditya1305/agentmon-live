@@ -87,7 +87,7 @@ export function urgentItems(p: SnapshotParts): WebFocus[] {
 
 function lastGate(notes: readonly Note[]): WebSnapshot['gate'] {
   const note = notes.filter(n => n.kind === 'done').at(-1)
-  return note ? { ok: note.ok ?? false, text: note.text, isSent: note.isSent ?? false, at: note.at ?? 0 } : null
+  return note ? { ok: note.ok ?? false, text: note.text, isSent: note.isSent ?? false, at: note.at ?? 0, ...(note.score === undefined ? {} : { score: note.score, why: note.why ?? [] }) } : null
 }
 
 const STEPS_SENT = 50
@@ -98,7 +98,12 @@ export function toSnapshot(p: SnapshotParts): WebSnapshot {
   const span = turnSpan(ins)
   const rows = span ? stepRows({ trace: p.trace, steps: p.steps, active: p.doing }, span) : []
   const live: WebTurn[] = ins.turn ? [{ startedAt: ins.turn.startedAt, wallMs: p.now - ins.turn.startedAt, buckets: liveBuckets(ins.turn, p.now), isLive: true, ...(ins.turn.prompt === undefined ? {} : { prompt: ins.turn.prompt }) }] : []
-  const turns = [...p.turnRing, ...live]
+  const scored = (p.notes ?? []).filter(n => n.kind === 'done' && n.score !== undefined)
+  // A turn's score is its last gate result: one sent back is judged again when it stops.
+  const turns = [...p.turnRing, ...live].map((x, i, all) => {
+    const note = scored.findLast(n => (n.at ?? 0) >= x.startedAt && (n.at ?? 0) < (all[i + 1]?.startedAt ?? Infinity))
+    return note ? { ...x, attention: note.score } : x
+  })
   const buckets = Object.fromEntries([...new Set(turns.flatMap(x => Object.keys(x.buckets)))].map(k => [k, bucketName(k)]))
   return {
     v: 1,

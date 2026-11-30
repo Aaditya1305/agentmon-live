@@ -2,6 +2,8 @@ import { atom, read, update } from 'claude-code'
 import type { EngineInterface } from 'claude-code'
 
 import type { Check, Task } from '../types'
+import { attentionOf } from './attention'
+import type { Attention, Person } from './attention'
 import { PROMPT_CHURN_EDITS } from './bench'
 import { addNote, consult } from './advisor'
 import { coverageGaps, doneGaps, droppedRuns, isDoc, isWithin, reaches, testCfg } from './gate'
@@ -9,7 +11,7 @@ import type { Target, TestRun } from './gate'
 import { changedFiles, isWorkChanged, workState } from './git'
 import type { WorkState } from './git'
 import { relPath, SOURCE } from './sizeguard'
-import { mergeEdit } from './testreview'
+import { mergeEdit, needsReview } from './testreview'
 import type { Weakening } from './testreview'
 import { mask, UNKNOWN_DIR } from './format'
 import { notePrompt } from './learning'
@@ -18,6 +20,7 @@ import { cfg, INIT, isLive } from './state'
 const agents = atom({ plugin: 'agentmon-live', key: 'agents' } as const, INIT.agents)
 const checks = atom({ plugin: 'agentmon-live', key: 'checks' } as const, INIT.checks)
 const files = atom({ plugin: 'agentmon-live', key: 'files' } as const, INIT.files)
+const stats = atom({ plugin: 'agentmon-live', key: 'stats' } as const, INIT.stats)
 const tasks = atom({ plugin: 'agentmon-live', key: 'tasks' } as const, INIT.tasks)
 const testReview = atom({ plugin: 'agentmon-live', key: 'testReview' } as const, INIT.testReview)
 
@@ -29,7 +32,7 @@ const REQUEST_ROOM = 2000
 
 // `before` holds the checks as they stood at the prompt; `codeEditAt` and `lastCodeEditAt` are the turn's first and last edit of a file that is not a doc.
 // `docs` are the doc files the main loop read this turn; `edits` counts the edits per code file; `tests` every test run; `root` the project.
-export type Turn = { prompt: string; startedAt: number; tools: number; delegated: number; trail: string[]; edited: Set<string>; edits: Map<string, number>; docs: Set<string>; before: Check[]; codeEditAt?: number; lastCodeEditAt?: number; tests: TestRun[]; root: string; testEdits: Set<string>; workAtStart?: Promise<WorkState | undefined> }
+export type Turn = { prompt: string; startedAt: number; tools: number; delegated: number; trail: string[]; edited: Set<string>; edits: Map<string, number>; docs: Set<string>; before: Check[]; codeEditAt?: number; lastCodeEditAt?: number; tests: TestRun[]; root: string; testEdits: Set<string>; shell?: number; workAtStart?: Promise<WorkState | undefined> }
 
 // A new prompt, or `/agentmon clear` mid-turn: everything the turn gathered goes, the prompt and its start stay.
 export function resetTurn(turn: Turn, before: Check[]) {
@@ -41,6 +44,7 @@ export function resetTurn(turn: Turn, before: Check[]) {
   turn.docs = new Set()
   turn.tests = []
   turn.testEdits = new Set()
+  turn.shell = undefined
   turn.before = before
   turn.codeEditAt = undefined
   turn.lastCodeEditAt = undefined
@@ -65,7 +69,10 @@ export async function noteShellEdit($: EngineInterface, turn: Turn) {
   const [before, now] = await Promise.all([turn.workAtStart, workState($, projectRoot(turn)).catch(() => undefined)])
   if (!before || !isWorkChanged(before, now)) return
   const root = projectRoot(turn)
+  const known = turn.edited.size
   for (const path of changedFiles(before, now)) turn.edited.add(root === '/' ? `/${path}` : `${root}/${path}`)
+  // Git shows an edit tool's files too: only the ones no tool call named are the shell's.
+  turn.shell = (turn.shell ?? 0) + turn.edited.size - known
   if (turn.lastCodeEditAt !== undefined) return
   // The shell's edit is only seen now: a check that failed this turn may have run against it, so it is no failure from before the prompt.
   turn.before = turn.before.filter(b => b.at < turn.startedAt)
@@ -149,18 +156,28 @@ async function material($: EngineInterface, turn: Turn): Promise<string> {
   return t.material(request, lines.join('\n'), changed) + evidence
 }
 
+export type Found = { lines: string[]; fix?: string; judged: boolean; person?: Person }
+
 // shortcut: Fable sees no diff, so an extra inside an edited file shows only if the answer names it; upgrade when misses show in real sessions.
 // What the turn left open: recorded facts first; only when they show nothing does Fable judge whether the answer covers the request and the work stayed within it.
 // `judged` is false when no gap was found and Fable did not look (off, busy, failed, budget used): no verdict, not a pass.
-export async function openGaps($: EngineInterface, turn: Turn, answer: string): Promise<{ lines: string[]; fix?: string; judged: boolean }> {
+export async function openGaps($: EngineInterface, turn: Turn, answer: string): Promise<Found> {
   const t = cfg.t
   const [checked, planned, list] = await Promise.all([read($, checks), read($, tasks), read($, agents)])
   const targets = await targetsOf($, turn)
   const lines = doneGaps(t, { checks: checked, before: turn.before, tasks: planned, agents: list, since: turn.startedAt, codeEditAt: turn.codeEditAt, lastCodeEditAt: turn.lastCodeEditAt, answer, runs: turn.tests, targets, isTestEdited: isTestEdited(turn) })
-  if (lines.length > 0 || cfg.advisorMode !== 'all') return { lines, judged: true }
+  // Fable was not due here, so nothing went unjudged: only a call that got no answer leaves `person` unset.
+  if (lines.length > 0 || cfg.advisorMode !== 'all') return { lines, judged: true, person: 'none' }
   const v = await consult($, t.askDone, `${await material($, turn)}${answer ? `\n\n${t.finalAnswer}:\n${mask(answer.slice(-8000)).slice(-4000)}` : ''}`)
   // Fable read untrusted tool output; what it says goes to Claude as a claim, never as a fact.
-  return v && !v.ok ? { lines: [t.fableSays(mask(v.text))], fix: v.fix && t.fableSays(mask(v.fix)), judged: true } : { lines: [], judged: v !== undefined }
+  return v && !v.ok ? { lines: [t.fableSays(mask(v.text))], fix: v.fix && t.fableSays(mask(v.fix)), judged: true, person: v.person ?? 'none' } : { lines: [], judged: v !== undefined, person: v && (v.person ?? 'none') }
+}
+
+// How much of the judged turn the person should still look at, from what the turn and the gate recorded.
+export async function attentionFor($: EngineInterface, turn: Turn, found: Found): Promise<Attention> {
+  const [review, st, checked] = await Promise.all([read($, testReview), read($, stats), read($, checks)])
+  const editAt = turn.lastCodeEditAt
+  return attentionOf(cfg.t, { gaps: found.lines, isReviewDue: needsReview(review), isUnchecked: editAt !== undefined && !checked.some(c => c.result === 'ok' && c.at >= editAt), shell: turn.shell ?? 0, delegated: turn.delegated, hasGreenRun: turn.tests.some(r => r.result === 'ok'), edits: turn.edits, edited: [...turn.edited], streak: st.streak ?? 0, base: cfg.base, person: found.person, isCodeEdited: turn.lastCodeEditAt !== undefined })
 }
 
 // This prompt's part of the self benchmark, recomputed at each main turn end and stop.

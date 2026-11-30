@@ -93,6 +93,26 @@ test('a failed test sends Claude back once, then the pane shows what was left op
   await ui.unmount()
 })
 
+test('Fable says how far the turn chose for the person: the box shows the score, and nothing is sent back for it', async ($, on) => {
+  const clock = mock.clock(on)
+  const prompts: string[] = []
+  engine(on)
+  fable(on, prompts, ['OK\nperson: high', 'OK. person: some', 'OK\nperson: maybe', 'OK'])
+  await start($)
+  for (const [answer, shown] of [['high', 'needs your attention: 60%'], ['some', 'needs your attention: 35%'], ['maybe', 'needs your attention: 0%'], ['', 'needs your attention: 0%']] as const) {
+    // A file of its own each time: four edits of one file would count as churn.
+    await $.tool.call({ tool: 'Edit', file_path: `/repo/src/${answer}.ts`, old_string: 'a', new_string: 'b' })
+    await $.tool.call({ tool: 'Bash', command: 'npm test' })
+    await clock.settle()
+    expect((await $.classic.Stop({ ...STOP })).block).toBeUndefined()
+    const ui = await $.ui.mount(PANE)
+    expect(await ui.find({ type: 'Text', text: `  ${shown}` })).toBeTruthy()
+    expect(Boolean(await ui.find({ type: 'Text', text: '    Fable sees a choice you should own' }))).toBe(answer === 'high')
+    await ui.unmount()
+  }
+  expect(prompts[0]).toContain('person: high')
+})
+
 test('earlier gate results stay listed in the box: three, all with details on', async ($, on) => {
   const clock = mock.clock(on)
   engine(on)
@@ -513,6 +533,35 @@ test('a shell edit counts as a code edit: a claim with no test run goes back', a
   await clock.settle()
   const r = await $.classic.Stop({ ...STOP, last_assistant_message: 'All tests pass.' })
   expect(r.block).toContain('the answer says "All tests pass", but no test ran after the last code edit')
+})
+
+test('only files no edit tool named count as changed by the shell', async ($, on) => {
+  const clock = mock.clock(on)
+  engine(on)
+  fable(on, [])
+  const part = (path: string) => `diff --git a/${path} b/${path}\n--- a/${path}\n+++ b/${path}\n+x\n`
+  workTree(on, [{ diff: '' }, { diff: `${part('src/parser.ts')}${part('src/gen.ts')}` }])
+  await start($)
+  await $.tool.call({ tool: 'Edit', file_path: '/src/parser.ts', old_string: 'a', new_string: 'b' })
+  await $.tool.call({ tool: 'Bash', command: 'npm run gen && npm test' })
+  await clock.settle()
+  expect((await $.classic.Stop({ ...STOP })).block).toBeUndefined()
+  const ui = await $.ui.mount(PANE)
+  expect(await ui.find({ type: 'Text', text: '  needs your attention: 30%' })).toBeTruthy()
+  expect(await ui.find({ type: 'Text', text: '    files changed without an edit tool: 1' })).toBeTruthy()
+})
+
+test('with Fable turned off on purpose, a checked turn needs nothing', async ($, on) => {
+  const clock = mock.clock(on)
+  engine(on)
+  withOptions(on, { advisorMode: 'gate' })
+  await start($)
+  await $.tool.call({ tool: 'Edit', file_path: '/repo/src/parser.ts', old_string: 'a', new_string: 'b' })
+  await $.tool.call({ tool: 'Bash', command: 'npm test' })
+  await clock.settle()
+  expect((await $.classic.Stop({ ...STOP })).block).toBeUndefined()
+  const ui = await $.ui.mount(PANE)
+  expect(await ui.find({ type: 'Text', text: '  needs your attention: 0%' })).toBeTruthy()
 })
 
 test('files a shell edit changed reach Fable beside the ones edit tools changed', async ($, on) => {

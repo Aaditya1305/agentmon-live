@@ -2,6 +2,7 @@ import { atom, read, update } from 'claude-code'
 import type { EngineInterface } from 'claude-code'
 
 import type { Note } from '../types'
+import type { Person } from './attention'
 import { cfg, INIT, listening } from './state'
 
 const advisor = atom({ plugin: 'agentmon-live', key: 'advisor' } as const, INIT.advisor)
@@ -14,7 +15,7 @@ const BACKOFF_MS = 5 * 60_000
 // A verdict in any pane language may take its OK back with one of these.
 const OBJECTION = /\b(?:but|however|yet|although|though|except|aber|jedoch|allerdings|mais|cependant|pero|sin embargo)\b|但|不过|然而|ただし|しかし|ですが/i
 
-export type Verdict = { ok: boolean; text: string; fix?: string }
+export type Verdict = { ok: boolean; text: string; fix?: string; person?: Person }
 
 // `small` follows the session's small fast model: the one a gateway setup names in the environment, else the `haiku` alias.
 async function advisorModelOf($: EngineInterface): Promise<string> {
@@ -63,12 +64,14 @@ export async function consult($: EngineInterface, question: string, body: string
   await update($, advisor, a => ({ ...a, state: 'idle' as const, why: undefined }))
   if (!listening(cur.isOn)) return undefined
   // Fable answers a headline, then a line `→ what would settle it`.
-  const [head = '', ...rest] = r.text.split('\n').map(l => l.trim()).filter(Boolean)
+  // `person: <level>` is the attention score's, apart from the verdict, also at the end of the OK line; an unknown word counts as not said.
+  const person = /\bperson:\s*(none|low|some|high)\b/i.exec(r.text)?.[1]?.toLowerCase() as Person | undefined
+  const [head = '', ...rest] = r.text.replace(/\bperson:.*/gi, '').split('\n').map(l => l.trim()).filter(Boolean)
   const text = rest.filter(l => !l.startsWith('→')).reduce((a, l) => `${a} ${l}`, head)
   const fix = rest.find(l => l.startsWith('→'))?.replace(/^→\s*/, '') || undefined
   // A verdict may lead with OK ("OK. All covered.") or reason first and end in OK; "not OK", "OK, but …", "OK on coverage. …" and one that says what would settle it are no pass.
   const ok = !fix && !OBJECTION.test(text) && (/^OK\s*(?:[.!:—–-]|$)/i.test(head) || /(^|[.!]\s+)OK\.?$/i.test(rest.filter(l => !l.startsWith('→')).at(-1) ?? head))
-  return { ok, text: ok ? '' : text, fix: ok ? undefined : fix }
+  return { ok, text: ok ? '' : text, fix: ok ? undefined : fix, person }
 }
 
 // A gate result or a manual check, kept for the pane; `isSent` when it went back to Claude.
