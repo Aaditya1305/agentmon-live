@@ -888,7 +888,7 @@ export const register: Register = on => {
       })
       const asking = askedId === undefined ? undefined : clk.calls.get(askedId)
       if (askedId !== undefined) askedCalls.add(askedId)
-      void notify($, `${cfg.t.approval}: ${e.tool}`)
+      void notify($, `${cfg.t.approval}: ${e.tool}`, true)
       if (asking) {
         book(clk, await $.clock.now())
         asking.isAsking = true

@@ -414,6 +414,36 @@ test('with notifyUrl set, a waiting approval posts to the webhook, once per quie
   expect(sent.length).toBe(2)
 })
 
+test('with notifyUrl set, a turn that ends posts the done gate result, also right after an approval message; one sent back posts nothing', async ($, on) => {
+  withOptions(on, { notifyUrl: 'https://ntfy.sh/mine', web: 'off' })
+  const clock = mock.clock(on)
+  engine(on)
+  fable(on, [], [])
+  on('tool.check', () => ({ decision: 'ask' }))
+  on('agent.spawn', () => ({ model: 'claude-haiku-5-5', agentId: 'a1' }))
+  on('turn.start', (_, e) => ({ turnId: e.turnId }))
+  on('turn.complete', (_, e) => ({ text: e.answer }))
+  on('ui.toast', () => ({ value: undefined }))
+  on('classic.Stop', () => ({}))
+  const sent: string[] = []
+  on('http.fetch', (_, e) => {
+    if (e.url === 'https://ntfy.sh/mine') sent.push(String(e.init?.body))
+    return { value: { status: 200, ok: true, headers: {}, text: '' } }
+  })
+  await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
+  await $.turn.start({ text: 'Fix the parser', turnId: 'm1' })
+  await $.tool.check({ tool: 'Bash', input: { command: 'git push' }, tool_use_id: 'u1' })
+  await $.agent.spawn({ ...SPAWN, tool_use_id: 't1' })
+  await $.turn.complete({ ...DONE, answer: '3 tests passed, 1 failed', agentId: 'a1' })
+  await clock.settle()
+  expect((await $.classic.Stop({ stop_hook_active: false, last_assistant_message: 'Done.' })).block).toBeTruthy()
+  await clock.settle()
+  expect(sent).toEqual(['AgentMon · approval: Bash'])
+  await $.classic.Stop({ stop_hook_active: true, last_assistant_message: 'Done.' })
+  await clock.settle()
+  expect(sent[1]).toBe('AgentMon · done gate: open items "Fix the parser"')
+})
+
 test('a call waiting for approval needs attention until it runs', async ($, on) => {
 
   withOptions(on, { layout: 'classic' })
