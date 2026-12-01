@@ -120,7 +120,7 @@ async function recordGate($: EngineInterface, turn: Turn, found: Found, ref: str
     await addNote($, { kind: 'done', ok, text: found.lines.join('\n'), fix: found.fix, ref, at: await $.clock.now(), isSent, ...(await attentionFor($, turn, found)), ...(stop ? {} : { isNoStop: true as const }) })
     await addLog($, { who: t.gateLog.who, what: ref, result: ok ? t.gateLog.passed : isSent ? t.gateLog.sent : t.gateLog.open })
     // A turn sent back goes on by itself; only one that ends needs the person.
-    if (!isSent) void notify($, `${t.gateLog.who}: ${ok ? t.gateLog.passed : t.gateLog.open} ${ref}`)
+    if (!isSent) void notify($, `${t.gateLog.who}: ${ok ? t.gateLog.passed : t.gateLog.open} ${ref}`).catch(() => undefined)
   }
   void debug($, 'gate', { mode: cfg.advisorMode, gaps: found.lines.length, sent: isSent, judged: found.judged, stopHook, stop })
   // A turn's last events are saved now, not 10 seconds later: the session may end right after its stop.
@@ -888,7 +888,7 @@ export const register: Register = on => {
       })
       const asking = askedId === undefined ? undefined : clk.calls.get(askedId)
       if (askedId !== undefined) askedCalls.add(askedId)
-      void notify($, `${cfg.t.approval}: ${e.tool}`, true)
+      void notify($, `${cfg.t.approval}: ${e.tool}`, true).catch(() => undefined)
       if (asking) {
         book(clk, await $.clock.now())
         asking.isAsking = true
