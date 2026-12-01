@@ -151,7 +151,7 @@ The pane needs the Claude Code terminal. The web view does not: any Claude Code 
 
 On another machine, forward the port under the same number and open the same address: `ssh -L 47311:127.0.0.1:47311 <user>@<host>`, where `<user>` is the account that runs Claude Code or Kiro Crew there.
 
-- **A session shows only while it runs.** The server stops a minute after the last one ends.
+- **The server runs only while a session does.** It stops a minute after the last one ends. The last five Claude Code sessions that ended stay listed with their last state, marked as stopped, the next time the page is up.
 - **A run of a few seconds with no tool call** can end before its first post and never show.
 - **To have the page up before a run,** start the server yourself; it still stops after a minute with no session: `node ~/.claude/plugins/cache/agentmon-live/agentmon-live/<version>/server/web.mjs ensure 47311`.
 - **A session in a VM or a container** cannot reach the server: mount your `~/.claude/agentmon-live/spool` there at `/var/lib/agentmon-live/spool`, and its sessions show in the web view, marked **sandbox**. The [guide](docs/guide.md#web-view) has the rules.
@@ -244,7 +244,7 @@ Ask Claude for a view of your own: "make a cost view, hide the log, orange accen
 
 ## Cost and privacy
 
-- **Your session stays on your machine.** The web view listens on `127.0.0.1` only, and what AgentMon learns is kept in Claude Code's local plugin store. Secrets are masked before they are shown.
+- **Your session stays on your machine.** The web view listens on `127.0.0.1` only, the last state of the five most recent sessions is kept in `~/.claude/agentmon-live/history/` for your account alone, and what AgentMon learns is kept in Claude Code's local plugin store. Secrets are masked before they are shown.
 - **The web view is yours alone.** On Linux and macOS the server asks the system which account a browser runs as and lets only yours in: you open the address and type nothing, also through an SSH port forward. On Windows AgentMon opens the page with a one-time code (`o` or `/agentmon open`), and the browser keeps its pass until the server stops. Sessions and server prove to each other that they belong to your account, with a secret that never leaves `~/.claude/agentmon-live/web.token` (with the Kiro Crew app, the app's data folder, hidden from Kiro Crew's sandbox). `webToken: off` turns all of this off; see the [guide](docs/guide.md#web-view) for the limits.
 - **Kiro Crew chats are read, not changed.** The server reads Kiro Crew's log files under `~/.kiro/crew/` and sends nothing to Kiro Crew. Only Kiro Crew's own page may frame the web view, and only while Kiro Crew runs.
 - **One optional model call.** Before Claude stops, Fable, a second model, may check that every part of your request got an answer and that nothing you did not ask for got built: a small call with about 12,000 characters of session text, at most 30 per session by default. Set `advisorMode` to `gate` for no model calls at all.

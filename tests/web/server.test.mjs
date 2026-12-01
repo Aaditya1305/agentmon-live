@@ -9,6 +9,7 @@ import { dirname, join } from 'node:path'
 import { after, test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 
+import { KEEP_ENDED, readEnded, saveEnded } from '../../server/history.mjs'
 import { SHAPE } from '../fixtures/snapshot-shape.ts'
 
 const WEB = join(dirname(fileURLToPath(import.meta.url)), '../../server/web.mjs')
@@ -21,6 +22,8 @@ writeFileSync(process.env.AGENTMON_WEB_TOKEN_FILE, TOKEN)
 process.env.KIROCREW_HOME = join(mkdtempSync(join(tmpdir(), 'agentmon-kiro-')), 'none')
 process.env.AGENTMON_KIRO_FILE = join(process.env.KIROCREW_HOME, 'kiro.json')
 process.env.CODEX_HOME = process.env.KIROCREW_HOME
+// Nor keeps what their sessions end with in the account's own folder.
+process.env.AGENTMON_HISTORY = join(mkdtempSync(join(tmpdir(), 'agentmon-history-')), 'history')
 const sign = text => createHmac('sha256', TOKEN).update(text).digest('hex')
 // What a tab of this account holds: made for one port and one server run.
 const passFor = (port, boot) => sign(`browser:${port}:${boot}`)
@@ -54,7 +57,9 @@ after(() => {
 })
 
 function startServer(port, env = {}) {
-  const child = spawn(process.execPath, [WEB, 'serve', String(port)], { env: { ...process.env, ...env }, stdio: 'ignore' })
+  // Its own folder for ended sessions, so one test's sessions are not replayed in another.
+  const history = join(mkdtempSync(join(tmpdir(), 'agentmon-history-')), 'history')
+  const child = spawn(process.execPath, [WEB, 'serve', String(port)], { env: { ...process.env, AGENTMON_HISTORY: history, ...env }, stdio: 'ignore' })
   children.push(child)
   return child
 }
@@ -661,4 +666,29 @@ test('the views folder is sent on connect and again when a file changes', async 
   assert.deepEqual(before.views[0].view, { sections: [] })
   assert.equal(before.active, '')
   assert.equal(after.active, 'cost')
+})
+
+test('an ended session is kept for the account alone, the newest few only, and a broken file is left out', () => {
+  const dir = join(mkdtempSync(join(tmpdir(), 'agentmon-ended-')), 'history')
+  assert.deepEqual(readEnded(dir), [])
+  for (let i = 0; i < KEEP_ENDED + 2; i++) saveEnded(dir, `s${i}`, JSON.stringify({ n: i }), 1_000_000 + i * 1000)
+  writeFileSync(join(dir, 'bad.json'), 'not json')
+  writeFileSync(join(dir, 'other.txt'), '{}')
+  const kept = readEnded(dir)
+  assert.deepEqual(kept.map(([id]) => id), Array.from({ length: KEEP_ENDED }, (_, i) => `s${i + 2}`))
+  assert.deepEqual(kept.at(-1)[1], { json: `{"n":${KEEP_ENDED + 1}}`, at: 1_000_000 + (KEEP_ENDED + 1) * 1000 })
+  assert.equal(statSync(join(dir, 's2.json')).mode & 0o777, 0o600)
+  assert.equal(statSync(dir).mode & 0o777, 0o700)
+})
+
+test('a session that ended is replayed to a later reader, after the live ones, with its age, and is not listed as live', async () => {
+  startServer(47531)
+  await waitUp(47531)
+  await post(47531, 'gone', { v: 1, was: 'gone' })
+  await post(47531, 'here', { v: 1 })
+  assert.equal((await call(47531, '/state/gone', { method: 'DELETE', headers: { 'content-type': 'application/json' } })).status, 204)
+  const text = await readEvents(47531, t => t.includes('"was":"gone"'))
+  assert.ok(text.includes('event: sessions\ndata: ["here"]'))
+  assert.ok(text.indexOf('"id":"here"') < text.indexOf('"id":"gone"'))
+  assert.match(text, /"id":"gone","snapshot":\{"v":1,"was":"gone"\},"age":\d+/)
 })

@@ -5,6 +5,7 @@ import { createServer, get, request } from 'node:http'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
+import { readEnded, saveEnded } from './history.mjs'
 import { envMs, kiroHome, kiroHost, readCron, readKiro, readKiroSlot, stateDir } from './kiro.mjs'
 import { codexHome, readCodex, withAgents } from './codex.mjs'
 import { MAX_SNAPSHOT as MAX_BODY, readSpool } from './spool.mjs'
@@ -17,6 +18,8 @@ const KIRO_RESEND_MS = 15_000
 // How long a tab's ask for an idle Kiro chat holds; the tab asks again every minute.
 const KIRO_WANT_MS = 120_000
 const KEEP_WANTED = 8
+// The page calls a session silent after 45 s without a snapshot: one that ended a moment ago must not read as live.
+const ENDED_AGE_MS = 60_000
 const MAX_BACKLOG = 16 * 1024 * 1024
 const PORT_TRIES = 20
 const TOKEN = /^[0-9a-f]{64}$/
@@ -215,7 +218,12 @@ function serve(port, fixture, isOpen) {
     }
   }
   const packed = (id, json, age) => `{"id":${JSON.stringify(id)},"snapshot":${json}${age === undefined ? '' : `,"age":${age}`}}`
+  // A session's last state outlives it, so a tab opened later shows where it stopped.
+  const historyDir = process.env.AGENTMON_HISTORY || join(stateDir(), 'history')
+  let ended = fixture ? [] : readEnded(historyDir)
   const drop = (id, isSilent = false) => {
+    const s = sessions.get(id)
+    if (s && !s.isKiro && !fixture) ended = saveEnded(historyDir, id, s.json, s.at)
     sessions.delete(id)
     paneRequests.delete(id)
     if (sessions.size === 0) idleSince = Date.now()
@@ -265,6 +273,8 @@ function serve(port, fixture, isOpen) {
         send(res, 'views', views)
         // A replay says how old it is: a dead session must not read as fresh to a tab that just connected. A fixture never ages.
         for (const [id, s] of sessions) send(res, 'snapshot', packed(id, s.json, s.at === Infinity ? undefined : Date.now() - s.at))
+        // After the live ones, and with their age: the page shows them as stopped and opens on a live session.
+        for (const [id, s] of ended) if (!sessions.has(id)) send(res, 'snapshot', packed(id, s.json, Math.max(Date.now() - s.at, ENDED_AGE_MS)))
         clients.add(res)
         req.on('close', () => clients.delete(res))
         return undefined

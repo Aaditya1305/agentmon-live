@@ -7,7 +7,7 @@ const HISTORY_POINTS = 600
 const KEEP_EVENTS = 100
 // An idle session posts every 30 s, a live turn every 3 s.
 // shortcut: one threshold, so a dead busy session reads live for up to this long; a faster one for busy sessions needs care, since a background agent posts at the idle rate.
-const SILENT_MS = 45_000
+export const SILENT_MS = 45_000
 
 export type Trend = { ctx: number[]; usd: number[] }
 // The state that follows the session list. Pure, so the page's state changes can be tested without a browser.
