@@ -23,7 +23,7 @@ import { areaOf, bump, CACHE_TTL_MS, estTokens, isCorrection, isNewTask, fileOf,
 import { configureSize, forgetSizes, noteSizeBefore, parseExceptions, recordSize, relPath, watched } from './sizeguard'
 import { drawBand, drawPane } from './render'
 import { KEEP_TRACE, keepSteps } from './steps'
-import { cfg, EMPTY_INSIGHTS, INIT, isLive, listening, liveTurn, reconcile, PANE, shapeInsights, trimAgents, VIEWS } from './state'
+import { cfg, EMPTY_INSIGHTS, INIT, isLive, listening, liveTurn, reconcile, PANE, shapeInsights, stillRunning, trimAgents, VIEWS } from './state'
 import { applyOptions, loadLeaks, loadOptions } from './options'
 import { forgetTurns, openBrowser, setPane, startWeb, stopWeb } from './web'
 import type { View } from '../types'
@@ -732,9 +732,12 @@ export const register: Register = on => {
       }
       // The rows this call's end writes to are in place first.
       await recorded
+      const taskId = e.tool === 'Bash' ? (ran?.result as { backgroundTaskId?: string } | undefined)?.backgroundTaskId : undefined
+      const stoppedTask = e.tool === 'TaskStop' && ran !== undefined ? ((e as { task_id?: string }).task_id ?? undefined) : undefined
       // A call that threw never reports back.
       await Promise.all([
-        update($, active, all => all.filter(a => a.id !== callId)),
+        // A shell command sent to the background runs on after its call: its row stays, under the task's id, until the task ends.
+        update($, active, all => all.flatMap(a => (a.id !== callId ? (stoppedTask !== undefined && a.taskId === stoppedTask ? [] : [a]) : taskId === undefined ? [] : [{ ...a, taskId }]))),
         ran === undefined && tab && update($, calls, all => all.map(c => (c.id === callId ? { ...c, result: t.unknown } : c))),
         ran === undefined && $.clock.now().then(end => update($, trace, all => all.map(c => (c.id === callId ? { ...c, ms: end - startedAt, isFailed: true } : c)))),
         ran === undefined && found.length > 0 && update($, checks, all => all.map(c => (isMine(c) ? { ...c, result: 'unknown' as const } : c))),
@@ -1061,6 +1064,8 @@ export const register: Register = on => {
 
   // The done gate: before Claude stops, what is visibly unfinished goes back to it, once per prompt.
   on('classic.Stop', async ($, e, next) => {
+    const tasks = e.background_tasks
+    if (tasks) await update($, active, all => stillRunning(all, tasks))
     // A Stop slower than the wait comes after the fallback judged this answer: it is not judged twice.
     // A Stop during the turn comes before its answer and belongs to that one.
     const isJudged = !isTurnLive && answers > 0 && judgedFor === answers

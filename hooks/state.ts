@@ -1,6 +1,6 @@
 import type { AgentStatus } from 'claude-code'
 
-import type { Card, FeedbackDraft, Insights, Leak, Learned, TurnTime, View } from '../types'
+import type { Active, Card, FeedbackDraft, Insights, Leak, Learned, TurnTime, View } from '../types'
 import type { BaseDrift } from './git'
 import { LANGUAGES } from './i18n'
 
@@ -109,6 +109,10 @@ export function liveStatus(status: AgentStatus): Card['status'] {
 }
 
 // The engine's word on each agent: a card it no longer lists finished while no module listened.
+// Background shells the engine no longer lists have ended.
+// shortcut: checked at each Stop only, so a shell that ends mid-turn reads running until the turn ends; hear the task's notification if that misleads.
+export const stillRunning = (list: readonly Active[], tasks: readonly { id: string }[]): Active[] => list.filter(a => a.taskId === undefined || tasks.some(t => t.id === a.taskId))
+
 export function reconcile(list: Card[], live: { id: string; status: AgentStatus }[] | undefined): Card[] {
   if (live === undefined) return list
   const statusOf = new Map(live.map(a => [a.id, liveStatus(a.status)]))

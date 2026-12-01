@@ -235,7 +235,8 @@ export function focusList({ ins, doing, agents, percent, window, tokens, now, le
 
   // A call running far past what it usually takes.
   for (const a of doing) {
-    if (a.isAsking) continue
+    // A background shell is meant to run long.
+    if (a.isAsking || a.taskId !== undefined) continue
     const ran = now - a.startedAt
     const usual = median(ins.durations[a.tool] ?? [])
     if (ran >= LONG_CALL_MS && (usual === undefined || ran >= LONG_FACTOR * usual)) {

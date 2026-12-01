@@ -239,7 +239,8 @@ export type Advisor = {
 }
 
 // A tool call that has started and not yet finished; `isAsking` while it waits for the person's approval.
-export type Active = { id: string; who: string; model?: string; tool: string; what: string; label?: string; startedAt: number; isAsking?: boolean; agentId?: string }
+// With a `taskId` it is a shell command that went to the background: the call returned and the process runs on.
+export type Active = { id: string; who: string; model?: string; tool: string; what: string; label?: string; startedAt: number; isAsking?: boolean; agentId?: string; taskId?: string }
 
 // The session's own task list (TaskCreate/TaskUpdate or TodoWrite), as the calls left it.
 // `at` is when a call last changed it.
