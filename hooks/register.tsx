@@ -737,7 +737,7 @@ export const register: Register = on => {
       // A call that threw never reports back.
       await Promise.all([
         // A shell command sent to the background runs on after its call: its row stays, under the task's id, until the task ends.
-        update($, active, all => all.flatMap(a => (a.id !== callId ? (stoppedTask !== undefined && a.taskId === stoppedTask ? [] : [a]) : taskId === undefined ? [] : [{ ...a, taskId }]))),
+        update($, active, all => all.flatMap(a => (a.id !== callId ? (stoppedTask !== undefined && a.taskId === stoppedTask ? [] : [a]) : taskId === undefined ? [] : [{ ...a, taskId, isAsking: false }]))),
         ran === undefined && tab && update($, calls, all => all.map(c => (c.id === callId ? { ...c, result: t.unknown } : c))),
         ran === undefined && $.clock.now().then(end => update($, trace, all => all.map(c => (c.id === callId ? { ...c, ms: end - startedAt, isFailed: true } : c)))),
         ran === undefined && found.length > 0 && update($, checks, all => all.map(c => (isMine(c) ? { ...c, result: 'unknown' as const } : c))),
