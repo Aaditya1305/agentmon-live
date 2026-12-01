@@ -442,6 +442,8 @@ test('with notifyUrl set, a turn that ends posts the done gate result, also righ
   await $.classic.Stop({ stop_hook_active: true, last_assistant_message: 'Done.' })
   await clock.settle()
   expect(sent[1]).toBe('AgentMon · done gate: open items "Fix the parser"')
+})
+
 test('a shell command sent to the background stays listed as running until the engine no longer lists its task, or TaskStop ends it', async ($, on) => {
   withOptions(on, { layout: 'classic', web: 'off' })
   const clock = mock.clock(on)
