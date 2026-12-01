@@ -733,7 +733,7 @@ export const register: Register = on => {
       // The rows this call's end writes to are in place first.
       await recorded
       const taskId = e.tool === 'Bash' ? (ran?.result as { backgroundTaskId?: string } | undefined)?.backgroundTaskId : undefined
-      const stoppedTask = e.tool === 'TaskStop' && ran !== undefined ? ((e as { task_id?: string }).task_id ?? undefined) : undefined
+      const stoppedTask = e.tool === 'TaskStop' && ran !== undefined ? ((e as { task_id?: string; shell_id?: string }).task_id ?? (e as { shell_id?: string }).shell_id) : undefined
       // A call that threw never reports back.
       await Promise.all([
         // A shell command sent to the background runs on after its call: its row stays, under the task's id, until the task ends.

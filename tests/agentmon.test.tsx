@@ -467,7 +467,8 @@ test('a shell command sent to the background stays listed as running until the e
   const row = () => ui.find({ type: 'Text', text: /^\S Bash\s+npm run/ })
   expect(await row()).toBeTruthy()
   // Still listed by the engine at the turn's end: it stays, however long it runs, and is no slow call.
-  await clock.advance(10 * 60_000)
+  await clock.advance(2 * 60_000)
+  expect(await ui.find({ type: 'Text', text: /FOCUS nothing needs you/ })).toBeTruthy()
   await $.classic.Stop({ stop_hook_active: false, last_assistant_message: 'ok', background_tasks: [{ id: 'task-b1', type: 'shell', status: 'running', description: '' }] } as never)
   await clock.advance(50)
   expect(await row()).toBeTruthy()
@@ -480,7 +481,8 @@ test('a shell command sent to the background stays listed as running until the e
   await clock.advance(50)
   expect(await row()).toBeTruthy()
   expect(await ui.find({ type: 'Text', text: /APPROVAL/ })).toBe(undefined)
-  await $.tool.call({ tool: 'TaskStop', task_id: 'task-b3', tool_use_id: 'b4' } as never)
+  // The older name of the field still ends it.
+  await $.tool.call({ tool: 'TaskStop', shell_id: 'task-b3', tool_use_id: 'b4' } as never)
   await clock.advance(50)
   expect(await row()).toBe(undefined)
 })
