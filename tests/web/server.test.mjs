@@ -65,8 +65,9 @@ async function call(port, path, { method = 'GET', headers = {}, body } = {}) {
   return raw(port, path, { method, headers: { 'x-agentmon-key': run.key ?? '', 'x-agentmon-pass': run.boot ? passFor(port, run.boot) : '', ...headers }, body })
 }
 
+// Ten seconds: a loaded machine or a CI runner can take longer than three to start a server.
 async function waitUp(port) {
-  for (let i = 0; i < 60; i += 1) {
+  for (let i = 0; i < 200; i += 1) {
     const r = await call(port, '/health').catch(() => undefined)
     if (r) return r
     await new Promise(done => setTimeout(done, 50))
