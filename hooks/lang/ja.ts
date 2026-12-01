@@ -147,6 +147,7 @@ export const ja: Strings = {
       noteEmpty: 'このセッションでは何も見つかりません',
       fewPoints: '点がまだ足りません',
       copyCwd: '作業ディレクトリをコピー',
+      cardSave: 'セッションカードを保存 (PNG)',
       onlyFailures: '失敗のみ',
       showAll: 'すべての呼び出しを表示',
       filterCalls: '呼び出しを絞り込む',

@@ -11,6 +11,7 @@ import { fileGroups } from '../../web/src/files.ts'
 import { chipCounts, foldAgents, logRows, matchesChip, sameRow, stripOf } from '../../web/src/logrows.ts'
 import { currentOf, sessionOfSlot, silentIds, withLive, withoutSessions, withSnapshot } from '../../web/src/sessions.ts'
 import { bandTone, fill, GUIDE, isAheadOfPace, paceOf, referenceOf, reversedLevel, typicalOf } from '../../web/src/kpi.ts'
+import { cardOf } from '../../web/src/card.ts'
 import { labelsOf, lastKnown, PAGE_EN, pageOf } from '../../web/src/labels.ts'
 import { clampView, DEFAULT_VIEW, dragMode, edgeOf, flowOf, lanesIn, mergeDots, wholeOf, windowOf } from '../../web/src/flow.ts'
 import { rowsOf, sortCalls, tableRows, ticksOf, xOf } from '../../web/src/waterfall.ts'
@@ -1036,4 +1037,14 @@ test('the page\'s own sections are the ones a view may name without blocks', () 
 
 test('the attention score is calm below 30, worth a look below 60, then needs the person', () => {
   assert.deepEqual([undefined, 0, 29, 30, 59, 60, 100].map(attentionTone), ['', 'good', 'good', 'warn', 'warn', 'bad', 'bad'])
+})
+
+test('the session card holds the gate verdict and numbers, and leaves out what is empty', () => {
+  const card = cardOf(fixture, PAGE_EN)
+  assert.equal(card.headline, PAGE_EN.gateSent)
+  assert.equal(card.isGood, false)
+  assert.deepEqual(card.rows.map(r => r.value), ['7', '13', '4', '1/2', '$8.42', '50%'])
+  const bare = cardOf({ ...fixture, agents: [], checks: [], gate: null, usage: { rate: [], usd: 0 } }, PAGE_EN)
+  assert.equal(bare.headline, undefined)
+  assert.deepEqual(bare.rows.map(r => r.label), [PAGE_EN.turns, PAGE_EN.files])
 })

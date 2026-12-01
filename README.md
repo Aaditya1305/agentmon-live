@@ -168,6 +168,7 @@ On another machine, forward the port under the same number and open the same add
 - **Trust "done".** Claude says all tests pass? AgentMon checks, and sends it back if they don't.
 - **Know what to read.** Each finished turn gets an attention score from 0 to 100 with its reasons, such as code edited with no passing check after it, weakened tests, or a choice that should be yours. Below 30 is calm, from 60 the turn needs you. It only informs: it never holds up a stop.
 - **It learns your project.** It remembers flaky tools and recurring errors across sessions, and spots drift in your CLAUDE.md.
+- **Show it.** `Ctrl+K`, then **Save a session card**: a picture of the session's numbers and the done gate's result, ready to post.
 - **Measure it.** `/agentmon bench` compares your sessions with and without AgentMon.
 
 Speaks English, German, French, Spanish, Chinese and Japanese, and follows your terminal's language. The [guide](docs/guide.md) has the details, including everything the done gate checks.

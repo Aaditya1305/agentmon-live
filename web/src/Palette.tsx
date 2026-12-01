@@ -1,7 +1,8 @@
 import { Command } from 'cmdk'
-import { Copy, Filter, LayoutGrid, Monitor, Moon, MoveRight, PanelRightClose, PanelRightOpen, Sun, SwitchCamera } from 'lucide-react'
+import { Copy, Filter, ImageDown, LayoutGrid, Monitor, Moon, MoveRight, PanelRightClose, PanelRightOpen, Sun, SwitchCamera } from 'lucide-react'
 
 import type { WebSnapshot } from '../../types/index'
+import { cardOf, saveCard } from './card.ts'
 import { sessionNames } from './format.ts'
 import { fill } from './kpi.ts'
 import type { Page } from './labels.ts'
@@ -33,6 +34,7 @@ export function Palette({ s, p, sections }: { s: WebSnapshot | undefined; p: Pag
           <Command.Item onSelect={run(() => { set({ onlyFailures: !st.onlyFailures }); jumpTo('calls') })}><Filter size={14} aria-hidden />{st.onlyFailures ? p.showAll : p.onlyFailures}</Command.Item>
           {s?.v === 1 && s.isPaneOpen !== undefined ? <Command.Item onSelect={run(() => requestPane(s.session.id, !s.isPaneOpen))}>{s.isPaneOpen ? <PanelRightClose size={14} aria-hidden /> : <PanelRightOpen size={14} aria-hidden />}{s.isPaneOpen ? p.paneHide : p.paneShow}</Command.Item> : null}
           {s ? <Command.Item onSelect={run(() => void copyText(s.session.cwd, p.copied))}><Copy size={14} aria-hidden />{p.copyCwd}</Command.Item> : null}
+          {s ? <Command.Item onSelect={run(() => saveCard(cardOf(s, p)))}><ImageDown size={14} aria-hidden />{p.cardSave}</Command.Item> : null}
           <Command.Item onSelect={run(() => setTheme('auto'))}><Monitor size={14} aria-hidden />{p.themeAuto}</Command.Item>
           <Command.Item onSelect={run(() => setTheme('dark'))}><Moon size={14} aria-hidden />{p.themeDark}</Command.Item>
           <Command.Item onSelect={run(() => setTheme('light'))}><Sun size={14} aria-hidden />{p.themeLight}</Command.Item>

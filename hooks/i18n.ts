@@ -154,6 +154,7 @@ const en = {
       noteEmpty: 'Finds nothing in this session',
       fewPoints: 'Not enough points yet',
       copyCwd: 'Copy the working directory',
+      cardSave: 'Save a session card (PNG)',
       onlyFailures: 'Only failures',
       showAll: 'Show all calls',
       filterCalls: 'Filter calls',

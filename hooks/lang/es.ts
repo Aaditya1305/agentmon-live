@@ -147,6 +147,7 @@ export const es: Strings = {
       noteEmpty: 'No encuentra nada en esta sesión',
       fewPoints: 'Aún no hay suficientes puntos',
       copyCwd: 'Copiar el directorio de trabajo',
+      cardSave: 'Guardar una tarjeta de la sesión (PNG)',
       onlyFailures: 'Solo fallos',
       showAll: 'Mostrar todas las llamadas',
       filterCalls: 'Filtrar llamadas',
