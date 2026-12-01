@@ -5,7 +5,7 @@ import { keepEvents, keptEvents } from './events.ts'
 import { DEFAULT_VIEW } from './flow.ts'
 import { parseIds } from './format.ts'
 import { fill } from './kpi.ts'
-import { currentOf, sessionOfSlot, silentIds, withLive, withoutSessions, withSnapshot, type SessionState } from './sessions.ts'
+import { currentOf, sessionOfSlot, SILENT_MS, silentIds, withLive, withoutSessions, withSnapshot, type SessionState } from './sessions.ts'
 
 export { currentOf }
 
@@ -181,7 +181,11 @@ export function clockOf(s: WebSnapshot): number {
   return hasNoSignal(state, s.session.id) ? s.now : s.now + Date.now() - got
 }
 
+// Put away by the person in this tab. The server sends a stopped session again on each connection: it stays away until it reports anew.
+const dismissed = new Set<string>()
+
 export function dismiss(id: string): void {
+  dismissed.add(id)
   const silent = new Set(state.silent)
   silent.delete(id)
   state = { ...withoutSessions(state, x => x === id), silent }
@@ -246,6 +250,10 @@ const focusKeys = (s: WebSnapshot | undefined) => s?.focus?.map(f => f.key).join
 // Only the session on screen redraws at once; a hidden tab waits too, unless what needs the person changed, which the tab title shows.
 const savedEvents = new Map<string, string>()
 function received(id: string, snapshot: WebSnapshot, age = 0): void {
+  if (dismissed.has(id)) {
+    if (age > SILENT_MS) return
+    dismissed.delete(id)
+  }
   const before = focusKeys(state.sessions.get(id))
   const now = Date.now()
   if (!state.events.has(id)) {
