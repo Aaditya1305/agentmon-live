@@ -69,6 +69,7 @@ Installing asks nothing. Ask Claude in chat ("hide the usage box", "switch Agent
 | `web` | `on` runs the local web view (below); `off` starts no process and shows no button | `on` |
 | `webPort` | first port to try, 1024 to 65535; a port something else holds moves it up by one, 20 tries at most | `47311` |
 | `webOpenOnStart` | `true` opens the browser once per session at its start | `false` |
+| `notifyUrl` | a webhook address that gets a short text when a call waits for your approval or a turn ends with a done gate result; a Slack webhook gets Slack's JSON, any other address (such as an [ntfy](https://ntfy.sh) topic) the plain text. At most one message in 30 seconds. Empty sends nothing | empty |
 | `webToken` | `on` lets only your account read and post sessions on the web view's port (below); `off` lets any local process | `on` |
 
 ### Web view

@@ -37,6 +37,7 @@ Edit only this plugin's `options` object. Leave all other keys as they are. Crea
 | `web` | `on` or `off` (the local web view) | `on` |
 | `webPort` | first port to try, 1024 to 65535 | `47311` |
 | `webOpenOnStart` | `true` opens the browser once per session | `false` |
+| `notifyUrl` | an `http(s)` webhook address for a message when the session needs the user (Slack webhook or ntfy topic); empty for none | empty |
 | `webToken` | `on` or `off`: whether the web view's port lets only the user's own account in | `on` |
 
 The Focus box, Running now and the history always show. They cannot be hidden.

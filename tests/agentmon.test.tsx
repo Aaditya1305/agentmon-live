@@ -393,6 +393,27 @@ test('an approval asked the moment the call starts still shows: the call does no
   await call
 })
 
+test('with notifyUrl set, a waiting approval posts to the webhook, once per quiet window', async ($, on) => {
+  withOptions(on, { notifyUrl: 'https://ntfy.sh/mine', web: 'off' })
+  const clock = mock.clock(on)
+  engine(on)
+  on('tool.check', () => ({ decision: 'ask' }))
+  const sent: string[] = []
+  on('http.fetch', (_, e) => {
+    if (e.url === 'https://ntfy.sh/mine') sent.push(String(e.init?.body))
+    return { value: { status: 200, ok: true, headers: {}, text: '' } }
+  })
+  await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
+  await $.tool.check({ tool: 'Bash', input: { command: 'git push' }, tool_use_id: 'u1' })
+  await $.tool.check({ tool: 'Bash', input: { command: 'git push' }, tool_use_id: 'u2' })
+  await clock.settle()
+  expect(sent).toEqual(['AgentMon · approval: Bash'])
+  await clock.advance(31_000)
+  await $.tool.check({ tool: 'Edit', input: {}, tool_use_id: 'u3' })
+  await clock.settle()
+  expect(sent.length).toBe(2)
+})
+
 test('a call waiting for approval needs attention until it runs', async ($, on) => {
 
   withOptions(on, { layout: 'classic' })
