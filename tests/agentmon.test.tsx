@@ -442,6 +442,49 @@ test('with notifyUrl set, a turn that ends posts the done gate result, also righ
   await $.classic.Stop({ stop_hook_active: true, last_assistant_message: 'Done.' })
   await clock.settle()
   expect(sent[1]).toBe('AgentMon · done gate: open items "Fix the parser"')
+test('a shell command sent to the background stays listed as running until the engine no longer lists its task, or TaskStop ends it', async ($, on) => {
+  withOptions(on, { layout: 'classic', web: 'off' })
+  const clock = mock.clock(on)
+  engine(on)
+  let asking = false
+  on('tool.check', () => ({ decision: asking ? 'ask' : 'allow' }))
+  // As the engine does: the check runs inside the call, once its row is listed.
+  on('tool.call', async (_, e) => {
+    // Only this check asks: the kit denies a call whose own check does, as nobody is there to answer.
+    if (e.tool_use_id === 'b3') {
+      asking = true
+      await $.tool.check({ tool: 'Bash', input: { command: 'npm run watch' }, tool_use_id: 'b3' })
+      asking = false
+    }
+    return { result: e.tool === 'Bash' && (e as { run_in_background?: boolean }).run_in_background ? { backgroundTaskId: `task-${e.tool_use_id}` } : {} }
+  })
+  on('classic.Stop', () => ({}))
+  await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
+  await $.tool.call({ tool: 'Bash', command: 'npm run dev', run_in_background: true, tool_use_id: 'b1' } as never)
+  await $.tool.call({ tool: 'Bash', command: 'ls', tool_use_id: 'b2' })
+  await clock.advance(50)
+  const ui = await $.ui.mount(PANE)
+  const row = () => ui.find({ type: 'Text', text: /^\S Bash\s+npm run/ })
+  expect(await row()).toBeTruthy()
+  // Still listed by the engine at the turn's end: it stays, however long it runs, and is no slow call.
+  await clock.advance(2 * 60_000)
+  expect(await ui.find({ type: 'Text', text: /FOCUS nothing needs you/ })).toBeTruthy()
+  await $.classic.Stop({ stop_hook_active: false, last_assistant_message: 'ok', background_tasks: [{ id: 'task-b1', type: 'shell', status: 'running', description: '' }] } as never)
+  await clock.advance(50)
+  expect(await row()).toBeTruthy()
+  await $.classic.Stop({ stop_hook_active: false, last_assistant_message: 'ok', background_tasks: [] } as never)
+  await clock.advance(50)
+  expect(await row()).toBe(undefined)
+
+  // Approved and now running: the approval it asked for is answered, so nothing waits for the person.
+  await $.tool.call({ tool: 'Bash', command: 'npm run watch', run_in_background: true, tool_use_id: 'b3' } as never)
+  await clock.advance(50)
+  expect(await row()).toBeTruthy()
+  expect(await ui.find({ type: 'Text', text: /APPROVAL/ })).toBe(undefined)
+  // The older name of the field still ends it.
+  await $.tool.call({ tool: 'TaskStop', shell_id: 'task-b3', tool_use_id: 'b4' } as never)
+  await clock.advance(50)
+  expect(await row()).toBe(undefined)
 })
 
 test('a call waiting for approval needs attention until it runs', async ($, on) => {
