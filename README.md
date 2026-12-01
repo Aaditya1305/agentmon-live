@@ -4,11 +4,11 @@
 
 <h1 align="center">AgentMon Live</h1>
 
-<p align="center"><b>Claude Code, Codex and Kiro Crew. Follow your coding sessions in one browser.</b></p>
+<p align="center"><b>Your agent said "done". AgentMon checked.</b></p>
 
-<p align="center">See what each session is doing without switching between terminals. Follow tool calls, file changes and verification results live, with usage information where the tool provides it.</p>
+<p align="center">A Claude Code plugin that checks the work before the turn ends, and sends it back on failed checks, stale test results or test runs that selected no tests.</p>
 
-<p align="center">Keep working in your usual tools. Switch between sessions in AgentMon.</p>
+<p align="center">It also shows every Claude Code, Codex and Kiro Crew session live, beside the chat or in one browser.</p>
 
 <p align="center">
   <img src="https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2Fcodenotary%2Fagentmon-live%2Fmain%2F.claude-plugin%2Fplugin.json&query=%24.version&label=version" alt="Version">
@@ -18,15 +18,17 @@
 
 <p align="center">Like it? <a href="https://github.com/codenotary/agentmon-live/stargazers">Give AgentMon Live a star</a>.</p>
 
-<p align="center"><a href="#install">Install</a> · <a href="#kiro-crew">Kiro Crew</a> · <a href="#codex">Codex</a> · <a href="#why-you-want-it">Why you want it</a> · <a href="#the-pane">The pane</a> · <a href="#the-web-view">The web view</a> · <a href="#cost-and-privacy">Cost and privacy</a> · <a href="#make-it-yours">Make it yours</a> · <a href="#more">More</a></p>
+<p align="center"><a href="#install">Install</a> · <a href="#kiro-crew">Kiro Crew</a> · <a href="#codex">Codex</a> · <a href="#why-you-want-it">Why you want it</a> · <a href="#how-it-compares">How it compares</a> · <a href="#the-pane">The pane</a> · <a href="#the-web-view">The web view</a> · <a href="#cost-and-privacy">Cost and privacy</a> · <a href="#make-it-yours">Make it yours</a> · <a href="#more">More</a></p>
+
+**Claude says all tests pass? AgentMon checks, and sends the turn back if they don't.** The done gate catches failed checks, stale test results and test runs that selected no tests. Changed assertions and added skips are highlighted for review. Each finished turn gets an attention score from 0 to 100: how much of it you should still look at, and why.
+
+[![AgentMon Live demo: the done gate catches a failing test before Claude stops](docs/demo.png)](https://asciinema.org/a/1270436)
 
 **Press `o` and your session opens in the browser.** See who started whom, what each agent does right now, and where the money goes. [See all of it](#the-web-view).
 
 [![The web view during a session: dials and rulers fill up while the main session starts subagents and the agent flow grows](docs/web/live.gif)](#the-web-view)
 
 You can use the [Codex](#codex) or [Kiro Crew](#kiro-crew) setup without running Claude Code. The browser view needs Node.js.
-
-Using Claude Code? AgentMon also checks before it says "done". Its done gate catches unfinished work such as failed checks, stale test results and test runs that selected no tests. Changed assertions and added skips are highlighted for review. Each result comes with an attention score from 0 to 100: how much of the turn you should still look at, and why.
 
 The done gate, Focus and project learning are Claude Code features. Available monitoring data differs between tools; the installation sections explain what each integration shows.
 
@@ -170,11 +172,19 @@ On another machine, forward the port under the same number and open the same add
 
 Speaks English, German, French, Spanish, Chinese and Japanese, and follows your terminal's language. The [guide](docs/guide.md) has the details, including everything the done gate checks.
 
+## How it compares
+
+AgentMon checks the agent's work; most tools around Claude Code report on it. They run side by side.
+
+| Tool | What it is for | What AgentMon adds |
+| --- | --- | --- |
+| [claude-hud](https://github.com/jarrodwatts/claude-hud) | Context use, active tools, running agents and todos under the input | The done gate, the attention score, a browser view and learning across sessions |
+| [ccusage](https://github.com/ccusage/ccusage) | Cost reports per day, month and 5-hour block from past sessions | Cost and limits while the session runs, beside what the agent is doing |
+| [ccstatusline](https://github.com/sirmalloc/ccstatusline) | A status line you can customise | A full pane and a check of the work, not one line |
+
 ## The pane
 
 ![AgentMon Live pane, section by section: header, Focus, running call, Insights, done gate, changes and verification, Usage, tool history, subagents and session log](docs/pane-explained.png)
-
-[![AgentMon Live demo: the done gate catches a failing test before Claude stops](docs/demo.png)](https://asciinema.org/a/1270436)
 
 ## The web view
 
