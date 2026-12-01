@@ -36,6 +36,7 @@ const ASSETS = {
   '/app.js': 'text/javascript; charset=utf-8',
   '/vendor.js': 'text/javascript; charset=utf-8',
   '/app.css': 'text/css; charset=utf-8',
+  '/favicon.ico': 'image/x-icon',
 }
 const HEADERS = {
   'content-security-policy': '',

@@ -114,7 +114,7 @@ test('the page\'s files come from a fixed list, with a policy that lets them run
   assert.match(policy, /script-src 'self' 'sha256-[A-Za-z0-9+\/=]+';/)
   assert.match(policy, /frame-ancestors 'none'/)
   assert.match(policy, /style-src 'self'/)
-  for (const [path, type] of [['/app.js', 'text/javascript'], ['/vendor.js', 'text/javascript'], ['/app.css', 'text/css']]) {
+  for (const [path, type] of [['/app.js', 'text/javascript'], ['/vendor.js', 'text/javascript'], ['/app.css', 'text/css'], ['/favicon.ico', 'image/x-icon']]) {
     const r = await call(47500, path)
     assert.equal(r.status, 200, path)
     assert.ok(r.headers['content-type'].startsWith(type), path)
