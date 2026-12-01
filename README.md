@@ -179,9 +179,9 @@ AgentMon checks the agent's work; most tools around Claude Code report on it. Th
 | Tool | What it is for | What AgentMon adds |
 | --- | --- | --- |
 | Claude Code's own [`/goal`](https://code.claude.com/docs/en/goal) | Keeps Claude working until a model agrees your condition is met, judged from the conversation alone | A check of the facts behind the claim on every turn, with no condition to write: stale test results, test runs that selected no tests, weakened tests |
-| [claude-hud](https://github.com/jarrodwatts/claude-hud) | Context use, active tools, running agents and todos under the input | The done gate, the attention score, a browser view and learning across sessions |
-| [ccusage](https://github.com/ccusage/ccusage) | Cost reports per day, month and 5-hour block from past sessions | Cost and limits while the session runs, beside what the agent is doing |
-| [ccstatusline](https://github.com/sirmalloc/ccstatusline) | A status line you can customise | A full pane and a check of the work, not one line |
+| [claude-hud](https://github.com/jarrodwatts/claude-hud) | Context use, rate limits, active tools, running agents and todos in the status line under the input | The done gate, the attention score, a browser view and learning across sessions |
+| [ccusage](https://github.com/ccusage/ccusage) | Token and cost reports from local data, per day, week, month, session and 5-hour block, for several agent CLIs, and a status line | What the agent does while it spends: its calls, files and checks, and whether "done" holds |
+| [ccstatusline](https://github.com/sirmalloc/ccstatusline) | Status lines you build from widgets, such as model, git, tokens and 5-hour and weekly usage | The work itself, call by call, and a check of it |
 
 ## The pane
 
