@@ -147,6 +147,7 @@ export const de: Strings = {
       noteEmpty: 'Findet in dieser Sitzung nichts',
       fewPoints: 'Noch nicht genug Punkte',
       copyCwd: 'Arbeitsverzeichnis kopieren',
+      cardSave: 'Sitzungskarte speichern (PNG)',
       onlyFailures: 'Nur Fehler',
       showAll: 'Alle Aufrufe zeigen',
       filterCalls: 'Aufrufe filtern',

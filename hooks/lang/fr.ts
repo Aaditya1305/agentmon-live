@@ -147,6 +147,7 @@ export const fr: Strings = {
       noteEmpty: 'Ne trouve rien dans cette session',
       fewPoints: 'Pas encore assez de points',
       copyCwd: 'Copier le répertoire de travail',
+      cardSave: 'Enregistrer une carte de session (PNG)',
       onlyFailures: 'Échecs seulement',
       showAll: 'Afficher tous les appels',
       filterCalls: 'Filtrer les appels',

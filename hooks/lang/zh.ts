@@ -147,6 +147,7 @@ export const zh: Strings = {
       noteEmpty: '在此会话中找不到任何内容',
       fewPoints: '数据点还不够',
       copyCwd: '复制工作目录',
+      cardSave: '保存会话卡片 (PNG)',
       onlyFailures: '仅失败',
       showAll: '显示全部调用',
       filterCalls: '筛选调用',
