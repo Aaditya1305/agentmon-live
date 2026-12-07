@@ -178,6 +178,8 @@ export type Insights = {
   cacheTtl?: '5m' | '1h'
   // Dollars per token to write the context again at that lifetime on that request's model; absent for a model the price table lacks.
   rewriteRate?: number
+  // Dollars per token to read the context from the cache on that model.
+  readRate?: number
   // The token count auto-compaction runs at, as the last turn's end read it; absent when it is off or not known yet.
   compactAt?: number
   // What the last compaction took out of the context, known from the first request after it.
@@ -302,8 +304,8 @@ export type WebSnapshot = {
   // The list starts partway: older steps of the turn fell out of the history, or the list was cut for sending.
   isStepsCut?: boolean
   // `credits` only from a Kiro Crew chat on kiro-cli, which reports them in place of tokens and cost.
-  // `compactPct`: the context against the auto-compact threshold, where one is known. `cache`: the prompt cache's lifetime and when it lapses.
-  usage: { ctxPct?: number; ctxTokens?: number; ctxWindow?: number; compactPct?: number; cache?: { ttl: '5m' | '1h'; expiresAt: number }; rate: { kind: string; pct: number; resetsAt?: number }[]; usd: number; credits?: number }
+  // `compactPct`: the context against the auto-compact threshold, where one is known. `cache`: the prompt cache's lifetime, when it lapses, and what the next prompt pays for the context read from it (`readUsd`) or written again (`writeUsd`).
+  usage: { ctxPct?: number; ctxTokens?: number; ctxWindow?: number; compactPct?: number; cache?: { ttl: '5m' | '1h'; expiresAt: number; readUsd?: number; writeUsd?: number }; rate: { kind: string; pct: number; resetsAt?: number }[]; usd: number; credits?: number }
   turns: WebTurn[]
   turnCount: number
   active: Active[]

@@ -115,6 +115,8 @@ export const PAGE_EN = {
   "ofInputTokens": "of input tokens",
   "cacheLeft": "{ttl} · {t} left",
   "cacheExpired": "{ttl} · expired",
+  "cacheNext": "next ≈{a} · ≈{b} if expired",
+  "cacheNextCold": "next ≈{b} to write again",
   "ofAutoCompact": "{pct}% of auto-compact threshold",
   "ofSessionTime": "{pct}% of session time",
   "tokens": "Tokens",

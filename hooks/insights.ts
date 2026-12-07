@@ -243,6 +243,11 @@ export function cacheState(v: CacheSeen, now: number): 'warm' | 'expiring' | 'co
   return left === 0 ? 'cold' : left <= TTL_MS[v.cacheTtl] * EXPIRING_SHARE ? 'expiring' : 'warm'
 }
 
+// What the next prompt pays for a context of `size` tokens: read from a warm cache, or written again once it lapsed; undefined without a known price.
+export function cacheCost(v: Pick<Insights, 'rewriteRate' | 'readRate'>, size: number): { read: number; write: number } | undefined {
+  return v.rewriteRate === undefined || v.readRate === undefined || size * v.rewriteRate < 0.01 ? undefined : { read: size * v.readRate, write: size * v.rewriteRate }
+}
+
 // The context as a percentage of the auto-compact threshold; undefined when auto-compaction is off or the threshold is not known.
 export function compactPct(tokens: number | undefined, compactAt: number | undefined): number | undefined {
   return tokens === undefined || !compactAt ? undefined : Math.round((tokens / compactAt) * 100)

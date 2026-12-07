@@ -1,7 +1,7 @@
 import type { TestBody } from 'claude-code/testing'
 import { expect, mock, test } from 'claude-code/testing'
 
-import { areaOf, cacheLeftMs, cacheSeen, cacheState, cells, dur, focusList, isCorrection, isNewTask, liveBuckets, peakEnd, sparkline } from '../hooks/insights'
+import { areaOf, cacheCost, cacheLeftMs, cacheSeen, cacheState, cells, dur, focusList, isCorrection, isNewTask, liveBuckets, peakEnd, sparkline } from '../hooks/insights'
 import { applyOptions } from '../hooks/options'
 import { EMPTY_INSIGHTS, shapeInsights } from '../hooks/state'
 import { entries, withOptions } from './options-helper'
@@ -311,6 +311,10 @@ test('a request tells the cache lifetime: a write names it, a read renews it, ne
   expect(cacheSeen(hour, u(0), 70)).toEqual(hour)
 
   expect(cacheLeftMs({}, 0)).toBeUndefined()
+  // The next prompt's price for the context, read or written again; none without both rates or under a cent.
+  expect(cacheCost({ rewriteRate: 0.5, readRate: 0.25 }, 4)).toEqual({ read: 1, write: 2 })
+  expect(cacheCost({ rewriteRate: 0.5 }, 4)).toBeUndefined()
+  expect(cacheCost({ rewriteRate: 0.5, readRate: 0.25 }, 0)).toBeUndefined()
   expect(cacheLeftMs({ cacheAt: 0, cacheTtl: '5m' }, 240_000)).toBe(60_000)
   expect(cacheLeftMs({ cacheAt: 0, cacheTtl: '1h' }, 4_000_000)).toBe(0)
   expect(cacheState({ cacheAt: 0 }, 0)).toBeUndefined()

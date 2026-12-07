@@ -212,7 +212,8 @@ let beforeCompact: number | undefined
 function cacheNow(v: Insights, u: Parameters<typeof cacheSeen>[1], at: number, total: number, model: string): Partial<Insights> {
   const seen = cacheSeen(v, u, at)
   const usd = seen.cacheTtl === undefined || total === 0 ? undefined : priceUsd(model, { cache_creation_input_tokens: total, ephemeral_1h_input_tokens: seen.cacheTtl === '1h' ? total : 0 })
-  return { ...seen, rewriteRate: usd === undefined ? undefined : usd / total }
+  const readUsd = total === 0 ? undefined : priceUsd(model, { cache_read_input_tokens: total })
+  return { ...seen, rewriteRate: usd === undefined ? undefined : usd / total, readRate: readUsd === undefined ? undefined : readUsd / total }
 }
 liveTurn.read = () => (clk.inTurn ? snapshot(clk) : undefined)
 
@@ -264,7 +265,7 @@ async function finishTurn($: EngineInterface, durationMs: number, isContinued: b
   // Kept in the store too: a resumed session starts a new process, and the transcript's time is rewritten on resume.
   // shortcut: one key per session, never pruned; prune by age if the store grows.
   const tokens = ended.ctx.at(-1)
-  void $.session.id().then(id => $.store.set(`active:${id}`, { at: endedAt, tokens, cacheAt: ended.cacheAt, cacheTtl: ended.cacheTtl, rewriteRate: ended.rewriteRate })).catch(() => undefined)
+  void $.session.id().then(id => $.store.set(`active:${id}`, { at: endedAt, tokens, cacheAt: ended.cacheAt, cacheTtl: ended.cacheTtl, rewriteRate: ended.rewriteRate, readRate: ended.readRate })).catch(() => undefined)
   await watchCache($, ended)
   $.clock.after(0, async () => {
     const u = await $.session.usage({ breakdown: 'summary' }).catch(() => undefined)
@@ -405,11 +406,11 @@ export const register: Register = on => {
       void startWeb($, cwd).catch(() => undefined)
       // Learning is extra: an engine without a store or session id leaves the rest working.
       await startLearning($, cwd).catch(() => undefined)
-      const kept = (await $.session.id().then(id => $.store.get(`active:${id}`)).catch(() => undefined)) as { at?: unknown; tokens?: unknown; cacheAt?: unknown; cacheTtl?: unknown; rewriteRate?: unknown } | undefined
+      const kept = (await $.session.id().then(id => $.store.get(`active:${id}`)).catch(() => undefined)) as { at?: unknown; tokens?: unknown; cacheAt?: unknown; cacheTtl?: unknown; rewriteRate?: unknown; readRate?: unknown } | undefined
       if (typeof kept?.at !== 'number') return
       const at = kept.at
       // A value an older version stored names no lifetime: the cache's state stays unknown until the first request.
-      const cache: Partial<Insights> = typeof kept.cacheAt === 'number' && (kept.cacheTtl === '5m' || kept.cacheTtl === '1h') ? { cacheAt: kept.cacheAt, cacheTtl: kept.cacheTtl, rewriteRate: typeof kept.rewriteRate === 'number' ? kept.rewriteRate : undefined } : {}
+      const cache: Partial<Insights> = typeof kept.cacheAt === 'number' && (kept.cacheTtl === '5m' || kept.cacheTtl === '1h') ? { cacheAt: kept.cacheAt, cacheTtl: kept.cacheTtl, rewriteRate: typeof kept.rewriteRate === 'number' ? kept.rewriteRate : undefined, readRate: typeof kept.readRate === 'number' ? kept.readRate : undefined } : {}
       const v = await update($, insights, v => (v.lastActive === undefined ? { ...v, lastActive: at, lastTokens: typeof kept.tokens === 'number' ? kept.tokens : undefined, ...cache } : v))
       await watchCache($, v)
     })
