@@ -338,6 +338,12 @@ test('the pane names the cache lifetime a request reported, and what a compactio
   withOptions(on, { layout: 'classic' })
   const clock = mock.clock(on)
   engine(on, 30, { categories: [], mcpTools: [], memoryFiles: [], isAutoCompactEnabled: true, autoCompactThreshold: 500_000 })
+  let last: { cachePct?: number; isCold?: boolean } | undefined
+  on('state.set', (_, e, next) => {
+    const set = e as { key?: string; value?: { last?: typeof last } }
+    if (set.key === 'insights') last = set.value?.last
+    return next(e)
+  })
   on('session.compact', () => ({ messages: [{ role: 'user', text: 'summary', toolUses: [] }] }))
   on('turn.step', async function* () {
     return { turnId: 'm1', index: 0, answer: '', toolUses: [], stopReason: 'end_turn' as const, usage: { ...USAGE(1000, 39_000), cache_creation_input_tokens: 10_000, ephemeral_5m_input_tokens: 0, ephemeral_1h_input_tokens: 10_000 } }
@@ -346,6 +352,8 @@ test('the pane names the cache lifetime a request reported, and what a compactio
   await $.session.compact({ trigger: 'auto', messages: [{ role: 'user', text: 'long', toolUses: [] }] })
   await $.turn.start({ text: 'go', turnId: 'm1' })
   await drain($.turn.step({ turnId: 'm1', index: 0, model: 'claude-opus-5-5', messageCount: 1 }))
+  // The request's numbers are booked off the stream's path, before the turn ends.
+  await clock.settle()
   await $.turn.complete({ answer: 'ok', durationMs: 1000, isAborted: false, turnId: 'm1', reason: 'answer' })
   await clock.settle()
   const ui = await $.ui.mount(PANE)
@@ -358,6 +366,34 @@ test('the pane names the cache lifetime a request reported, and what a compactio
   // 300k before the compaction, 50k at the first request after it.
   expect(await ui.find({ type: 'Text', text: /1× compacted −250\.0k/ })).toBeTruthy()
   await ui.unmount()
+  // The finished turn keeps its cache share.
+  expect([last?.cachePct, last?.isCold]).toEqual([78, undefined])
+})
+
+test('a turn begun after the cache expired is marked as a cold start', async ($, on) => {
+  withOptions(on, { web: 'off' })
+  const clock = mock.clock(on)
+  engine(on, 30)
+  let last: { cachePct?: number; isCold?: boolean } | undefined
+  on('state.set', (_, e, next) => {
+    const set = e as { key?: string; value?: { last?: typeof last } }
+    if (set.key === 'insights') last = set.value?.last
+    return next(e)
+  })
+  on('turn.step', async function* () {
+    return { turnId: 'm1', index: 0, answer: '', toolUses: [], stopReason: 'end_turn' as const, usage: { ...USAGE(1000, 39_000), cache_creation_input_tokens: 10_000, ephemeral_5m_input_tokens: 10_000 } }
+  })
+  await $.session.start({ cwd: '/repo', surface: 'terminal', isInteractive: true })
+  for (const [turnId, wait] of [['m1', 0], ['m2', 60_000], ['m3', 301_000]] as const) {
+    await clock.advance(wait)
+    await $.turn.start({ text: 'go', turnId })
+    if (turnId === 'm1') await drain($.turn.step({ turnId, index: 0, model: 'claude-opus-5-5', messageCount: 1 }))
+    await clock.settle()
+    await $.turn.complete({ answer: 'ok', durationMs: 1000, isAborted: false, turnId, reason: 'answer' })
+    await clock.settle()
+    // Only the turn begun past the five minutes is cold.
+    expect(last?.isCold).toBe(turnId === 'm3' ? true : undefined)
+  }
 })
 
 test('peak hours are weekdays 05:00 to 11:00 Pacific, and show only with plan windows', async () => {
