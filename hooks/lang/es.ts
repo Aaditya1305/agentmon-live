@@ -347,6 +347,7 @@ export const es: Strings = {
   cacheUntil: time => `hasta las ${time}`,
   cacheHit: pct => `${pct} % servido por la caché en esta sesión`,
   cacheNext: (read, write) => `próximo prompt ≈$${read} · ≈$${write} tras caducar`,
+  cacheExpiring: (left, k, usd) => `la caché del prompt caduca en ${left} · después el próximo prompt reescribe ≈${k} tokens${usd ? ` (≈$${usd})` : ''} · envía un prompt o /compact ahora`,
   layoutCalm: 'tranquilo',
   layoutClassic: 'clásico',
   moreAgents: n => `${n} agentes más`,

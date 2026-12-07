@@ -83,6 +83,7 @@ export function applyOptions(options: Options, envLanguage: string | undefined):
   cfg.isWebLocked = String(options.webToken ?? 'on') !== 'off'
   const costAlert = Number(options.costAlert ?? 0)
   cfg.costAlert = Number.isFinite(costAlert) && costAlert > 0 ? costAlert : 0
+  cfg.cacheAlert = String(options.cacheAlert ?? false) === 'true'
   const notifyUrl = String(options.notifyUrl ?? '').trim()
   cfg.notifyUrl = /^https?:\/\/\S+$/.test(notifyUrl) ? notifyUrl : ''
 }

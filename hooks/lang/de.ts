@@ -347,6 +347,7 @@ export const de: Strings = {
   cacheUntil: time => `bis ${time}`,
   cacheHit: pct => `Treffer ${pct}% in dieser Sitzung`,
   cacheNext: (read, write) => `nächster Prompt ≈$${read} · ≈$${write} nach Ablauf`,
+  cacheExpiring: (left, k, usd) => `Prompt-Cache läuft in ${left} ab · danach schreibt der nächste Prompt ≈${k} Tokens neu${usd ? ` (≈$${usd})` : ''} · jetzt einen Prompt senden oder /compact`,
   layoutCalm: 'ruhig',
   layoutClassic: 'klassisch',
   moreAgents: n => `${n} weitere Agenten`,

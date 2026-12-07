@@ -19,7 +19,7 @@ import { notify } from './notify'
 import { brief, describe, failLine, findChecks, hidesExit, kilo, mask, outcomeOf, shortPath, testCounts, testScope, testsOf, took } from './format'
 import { LANGUAGES } from './i18n'
 import type { Category } from './i18n'
-import { areaOf, bump, cacheLeftMs, cacheSeen, estTokens, EXPIRING_SHARE, isCorrection, isNewTask, fileOf, pathOf, pushDuration, TTL_MS } from './insights'
+import { areaOf, bump, cacheLeftMs, cacheSeen, COLD_MIN_TOKENS, dur, estTokens, EXPIRING_SHARE, isCorrection, isNewTask, fileOf, pathOf, pushDuration, TTL_MS } from './insights'
 import { configureSize, forgetSizes, noteSizeBefore, parseExceptions, recordSize, relPath, watched } from './sizeguard'
 import { drawBand, drawPane } from './render'
 import { KEEP_TRACE, keepSteps } from './steps'
@@ -241,7 +241,28 @@ async function watchCache($: EngineInterface, v: Pick<Insights, 'cacheAt' | 'cac
   if (left === undefined || v.cacheTtl === undefined) return
   $.clock.after(left, async () => $.ui.invalidate('ui.render'))
   const untilExpiring = left - TTL_MS[v.cacheTtl] * EXPIRING_SHARE
-  if (untilExpiring > 0) $.clock.after(untilExpiring, async () => $.ui.invalidate('ui.render'))
+  const { cacheAt } = v
+  if (untilExpiring > 0) $.clock.after(untilExpiring, async () => {
+    $.ui.invalidate('ui.render')
+    await warnExpiring($, cacheAt).catch(() => undefined)
+  })
+}
+
+// The cache lifetime the last warning was about: each one warns once.
+let warnedAt: number | undefined
+
+// Opt-in: a large idle session says so before its prompt cache expires, while a prompt or /compact still saves the rewrite.
+async function warnExpiring($: EngineInterface, cacheAt: number | undefined) {
+  if (!cfg.cacheAlert || clk.inTurn || cacheAt === warnedAt) return
+  const v = await read($, insights)
+  const size = v.ctx.at(-1) ?? v.lastTokens ?? 0
+  const left = cacheLeftMs(v, await $.clock.now())
+  // A request since then renewed the cache: its own timer warns.
+  if (v.cacheAt !== cacheAt || !left || size < COLD_MIN_TOKENS) return
+  warnedAt = cacheAt
+  const text = cfg.t.cacheExpiring(dur(left), kilo(size), v.rewriteRate === undefined ? undefined : (size * v.rewriteRate).toFixed(2))
+  $.ui.toast(text)
+  await notify($, text)
 }
 
 // The main turn ended: its time joins the session's, and the window is broken down once, locally.

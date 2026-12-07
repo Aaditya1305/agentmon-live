@@ -396,6 +396,40 @@ test('a turn begun after the cache expired is marked as a cold start', async ($,
   }
 })
 
+test('with cacheAlert on, a large idle session warns once before its cache expires, by toast and webhook', async ($, on) => {
+  withOptions(on, { cacheAlert: true, notifyUrl: 'https://ntfy.sh/mine', web: 'off' })
+  const clock = mock.clock(on)
+  engine(on, 20)
+  const toasts: string[] = []
+  on('ui.toast', (_, e) => {
+    toasts.push(e.text)
+    return { value: undefined }
+  })
+  const sent: string[] = []
+  on('http.fetch', (_, e) => {
+    if (e.url === 'https://ntfy.sh/mine') sent.push(String(e.init?.body))
+    return { value: { status: 200, ok: true, headers: {}, text: '' } }
+  })
+  on('turn.step', async function* () {
+    return { turnId: 'm1', index: 0, answer: '', toolUses: [], stopReason: 'end_turn' as const, usage: { ...USAGE(1000, 189_000), cache_creation_input_tokens: 10_000, ephemeral_5m_input_tokens: 0, ephemeral_1h_input_tokens: 10_000 } }
+  })
+  await $.session.start({ cwd: '/repo', surface: 'terminal', isInteractive: true })
+  await $.turn.start({ text: 'go', turnId: 'm1' })
+  await drain($.turn.step({ turnId: 'm1', index: 0, model: 'claude-opus-5-5', messageCount: 1 }))
+  await clock.settle()
+  await $.turn.complete({ answer: 'ok', durationMs: 1000, isAborted: false, turnId: 'm1', reason: 'answer' })
+  await clock.settle()
+  sent.length = 0
+  await clock.advance(47 * 60_000)
+  expect(toasts).toEqual([])
+  // The last fifth of the hour: twelve minutes left, 200k tokens at $8 per million to write again.
+  await clock.advance(60_000)
+  expect(toasts).toEqual(['prompt cache expires in 12m00s · after that the next prompt re-writes ≈200.0k tokens (≈$1.60) · send a prompt or /compact now'])
+  expect(sent.length).toBe(1)
+  await clock.advance(20 * 60_000)
+  expect(toasts.length).toBe(1)
+})
+
 test('peak hours are weekdays 05:00 to 11:00 Pacific, and show only with plan windows', async () => {
   expect(peakEnd(Date.parse('2026-10-27T15:00:00Z'))).toBe(Date.parse('2026-10-27T18:00:00Z'))
   expect(peakEnd(Date.parse('2026-11-03T13:30:00Z'))).toBe(Date.parse('2026-11-03T19:00:00Z'))

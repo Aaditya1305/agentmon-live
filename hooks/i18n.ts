@@ -354,6 +354,7 @@ const en = {
   cacheUntil: (time: string) => `until ${time}`,
   cacheHit: (pct: string) => `hit ${pct}% this session`,
   cacheNext: (read: string, write: string) => `next prompt ≈$${read} · ≈$${write} once expired`,
+  cacheExpiring: (left: string, k: string, usd?: string) => `prompt cache expires in ${left} · after that the next prompt re-writes ≈${k} tokens${usd ? ` (≈$${usd})` : ''} · send a prompt or /compact now`,
   layoutCalm: 'calm',
   layoutClassic: 'classic',
   moreAgents: (n: number) => `${n} more agents`,

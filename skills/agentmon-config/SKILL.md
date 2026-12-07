@@ -38,6 +38,7 @@ Edit only this plugin's `options` object. Leave all other keys as they are. Crea
 | `webPort` | first port to try, 1024 to 65535 | `47311` |
 | `webOpenOnStart` | `true` opens the browser once per session | `false` |
 | `costAlert` | dollars of session cost at which Focus warns, and at each further multiple; `0` for none | `0` |
+| `cacheAlert` | `true` to warn shortly before the prompt cache of a large idle session expires | `false` |
 | `notifyUrl` | an `http(s)` webhook address for a message when the session needs the user (Slack webhook or ntfy topic); empty for none | empty |
 | `webToken` | `on` or `off`: whether the web view's port lets only the user's own account in | `on` |
 

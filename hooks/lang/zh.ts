@@ -346,6 +346,7 @@ export const zh: Strings = {
   cacheUntil: time => `至 ${time}`,
   cacheHit: pct => `本会话命中 ${pct}%`,
   cacheNext: (read, write) => `下一条提示 ≈$${read} · 过期后 ≈$${write}`,
+  cacheExpiring: (left, k, usd) => `提示缓存将在 ${left} 后过期 · 之后下一个提示将重写 ≈${k} tokens${usd ? `（≈$${usd}）` : ''} · 现在发送提示或 /compact`,
   layoutCalm: '平稳',
   layoutClassic: '经典',
   moreAgents: n => `另外 ${n} 个代理`,
