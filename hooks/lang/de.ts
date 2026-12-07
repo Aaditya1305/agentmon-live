@@ -65,6 +65,7 @@ export const de: Strings = {
       repeatedApprovals: 'Wiederholte Freigaben',
       gatePassed: 'Abschlussprüfung bestanden',
       startLink: 'Gesamtansicht nötig? Probiere AgentMon Start',
+      clearQuiet: 'Untätige Sitzungen und solche ohne Signal entfernen ({n})',
       star: 'Star Us',
       gateSent: 'Abschlussprüfung schickte zurück',
       gateOpen: 'Abschlussprüfung: Offenes',

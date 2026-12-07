@@ -1,7 +1,7 @@
 import type { WebSnapshot } from '../../types/index'
 import { nextEvents, type FeedEvent } from './events.ts'
 import { DEFAULT_VIEW, type FlowView } from './flow.ts'
-import { pushPoint } from './format.ts'
+import { pushPoint, stateOf } from './format.ts'
 
 const HISTORY_POINTS = 600
 const KEEP_EVENTS = 100
@@ -32,6 +32,14 @@ export type SessionState = {
 export function silentIds(receivedAt: ReadonlyMap<string, number>, now: number): Set<string> {
   return new Set([...receivedAt].filter(([, at]) => now - at > SILENT_MS).map(([id]) => id))
 }
+
+// The sessions a person can clear from the list: without signal or idle, and not the one on screen.
+export function quietIds(sessions: ReadonlyMap<string, WebSnapshot>, silent: ReadonlySet<string>, shownId: string | undefined): string[] {
+  return [...sessions].filter(([id, x]) => id !== shownId && (silent.has(id) || (x.v === 1 && stateOf(x) === 'idle'))).map(([id]) => id)
+}
+
+// A session put away stays away while it is silent or idle: it returns when it works again.
+export const staysAway = (x: WebSnapshot, age: number) => age > SILENT_MS || (x.v === 1 && stateOf(x) === 'idle')
 
 // A `shown` session not here yet is on its way, in the replay after `withLive`.
 export const currentOf = (st: Pick<SessionState, 'sessions' | 'picked' | 'shown'>): WebSnapshot | undefined =>

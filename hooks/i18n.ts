@@ -72,6 +72,7 @@ const en = {
       repeatedApprovals: 'Repeated approvals',
       gatePassed: 'Done gate passed',
       startLink: 'Need a combined view, try AgentMon Start',
+      clearQuiet: 'Remove idle and no-signal sessions ({n})',
       star: 'Star Us',
       gateSent: 'Done gate sent it back',
       gateOpen: 'Done gate: open items',
