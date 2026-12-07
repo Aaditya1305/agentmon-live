@@ -513,13 +513,18 @@ test('a call waiting for approval needs attention until it runs', async ($, on) 
   // Only the check this test raises asks; a test has no person to answer a dialog.
   let asking = false
   on('tool.check', () => ({ decision: asking ? 'ask' : 'allow' }))
+  // The hook lists the call before it runs it: the check waits for that, however long the hook takes.
+  let list = () => {}
+  const listed = new Promise<void>(r => (list = r))
   on('tool.call', async () => {
+    list()
     await clock.sleep(1000)
     return { result: {} }
   })
 
   await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
   const call = $.tool.call({ tool: 'Bash', command: 'git push', tool_use_id: 'u1' })
+  await listed
   await clock.settle()
   asking = true
   await $.tool.check({ tool: 'Bash', input: { command: 'git push' }, tool_use_id: 'u1' })
@@ -1384,8 +1389,11 @@ test('the i hotkey skips an approval row to the first item with a prompt', async
   engine(on)
   let asking = false
   on('tool.check', () => ({ decision: asking ? 'ask' : 'allow' }))
+  let list = () => {}
+  const listed = new Promise<void>(r => (list = r))
   on('tool.call', async (_, e) => {
     const isPush = e.tool === 'Bash' && e.command === 'git push'
+    if (isPush) list()
     if (isPush) await clock.sleep(1000)
     return isPush ? { result: {} } : { result: {}, text: 'src/a.ts: 3 problems', isError: true }
   })
@@ -1393,6 +1401,7 @@ test('the i hotkey skips an approval row to the first item with a prompt', async
   await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
   await $.tool.call({ tool: 'Bash', command: 'npm run lint' })
   const call = $.tool.call({ tool: 'Bash', command: 'git push', tool_use_id: 'u1' })
+  await listed
   await clock.settle()
   asking = true
   await $.tool.check({ tool: 'Bash', input: { command: 'git push' }, tool_use_id: 'u1' })
