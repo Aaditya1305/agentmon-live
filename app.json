@@ -1,6 +1,6 @@
 {
   "name": "agentmon-live",
-  "version": "0.66.1",
+  "version": "0.67.0",
   "displayName": "AgentMon Live",
   "iconPath": ".claude-plugin/icon.png",
   "heroImage": "docs/kiro/hero.png",
