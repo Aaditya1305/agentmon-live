@@ -38,8 +38,8 @@ export function quietIds(sessions: ReadonlyMap<string, WebSnapshot>, silent: Rea
   return [...sessions].filter(([id, x]) => id !== shownId && (silent.has(id) || (x.v === 1 && stateOf(x) === 'idle'))).map(([id]) => id)
 }
 
-// A session put away stays away while it is silent or idle: it returns when it works again.
-export const staysAway = (x: WebSnapshot, age: number) => age > SILENT_MS || (x.v === 1 && stateOf(x) === 'idle')
+// A session put away returns when it reports anew; one put away while idle, when it works again.
+export const staysAway = (x: WebSnapshot, age: number, wasIdle: boolean) => age > SILENT_MS || (wasIdle && x.v === 1 && stateOf(x) === 'idle')
 
 // A `shown` session not here yet is on its way, in the replay after `withLive`.
 export const currentOf = (st: Pick<SessionState, 'sessions' | 'picked' | 'shown'>): WebSnapshot | undefined =>

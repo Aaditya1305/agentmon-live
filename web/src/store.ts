@@ -183,6 +183,7 @@ export function clockOf(s: WebSnapshot): number {
 
 // Put away by the person in this tab. The server sends a stopped session again on each connection: it stays away until it reports anew, an idle one until it works again.
 const dismissed = new Set<string>()
+const idleAway = new Set<string>()
 
 export function dismiss(id: string): void {
   dismissed.add(id)
@@ -195,7 +196,10 @@ export function dismiss(id: string): void {
 export const quietSessions = (st: State) => quietIds(st.sessions, st.isDown ? new Set(st.sessions.keys()) : st.silent, currentOf(st)?.session.id)
 
 export function dismissQuiet(): void {
-  for (const id of quietSessions(state)) dismiss(id)
+  for (const id of quietSessions(state)) {
+    if (!hasNoSignal(state, id)) idleAway.add(id)
+    dismiss(id)
+  }
 }
 
 // One timer for every panel's clock, and none of it in a hidden tab.
@@ -257,8 +261,9 @@ const focusKeys = (s: WebSnapshot | undefined) => s?.focus?.map(f => f.key).join
 const savedEvents = new Map<string, string>()
 function received(id: string, snapshot: WebSnapshot, age = 0): void {
   if (dismissed.has(id)) {
-    if (staysAway(snapshot, age)) return
+    if (staysAway(snapshot, age, idleAway.has(id))) return
     dismissed.delete(id)
+    idleAway.delete(id)
   }
   const before = focusKeys(state.sessions.get(id))
   const now = Date.now()

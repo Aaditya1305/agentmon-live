@@ -703,9 +703,11 @@ test('idle and silent sessions can be cleared, never the one on screen, and stay
   const snap = (turnLive) => ({ v: 1, main: { turnLive }, active: [], agents: [] })
   const sessions = new Map([['shown', snap(false)], ['idle', snap(false)], ['busy', snap(true)], ['gone', snap(true)]])
   assert.deepEqual(quietIds(sessions, new Set(['gone']), 'shown'), ['idle', 'gone'])
-  assert.equal(staysAway(snap(false), 0), true)
-  assert.equal(staysAway(snap(true), 0), false)
-  assert.equal(staysAway(snap(true), 45_001), true)
+  assert.equal(staysAway(snap(false), 0, true), true)
+  assert.equal(staysAway(snap(true), 0, true), false)
+  // Put away while silent, a session is back with its first report, idle or not.
+  assert.equal(staysAway(snap(false), 0, false), false)
+  assert.equal(staysAway(snap(true), 45_001, false), true)
 })
 
 test('the session on screen stays when another starts; leaving it resets what belonged to it', () => {
