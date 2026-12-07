@@ -65,6 +65,7 @@ export const zh: Strings = {
       repeatedApprovals: '重复的批准',
       gatePassed: '完成检查通过',
       startLink: '需要合并视图?试试 AgentMon Start',
+      clearQuiet: '移除空闲和无信号的会话（{n}）',
       star: 'Star Us',
       gateSent: '完成检查已退回',
       gateOpen: '完成检查:有未完成项',

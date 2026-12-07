@@ -9,7 +9,7 @@ import { alertOf, keepEvents, keptEvents, kindOf, nextEvents, splitEvents } from
 import { agentNames, attentionTone, compactTone, pathIn, blockedOf, callTime, chipsWith, kilo, countWord, editsSinceGreen, lastGreenAt, MAIN_KEY, nextRow, traceResult, whoKey, SECTION_KEYS, parseIds, pushPoint, resultOf, sessionNames, stateOf, tailOf, titleFor, toolGroup, whoOf } from '../../web/src/format.ts'
 import { fileGroups } from '../../web/src/files.ts'
 import { chipCounts, foldAgents, logRows, matchesChip, sameRow, stripOf } from '../../web/src/logrows.ts'
-import { currentOf, sessionOfSlot, silentIds, withLive, withoutSessions, withSnapshot } from '../../web/src/sessions.ts'
+import { currentOf, quietIds, sessionOfSlot, silentIds, staysAway, withLive, withoutSessions, withSnapshot } from '../../web/src/sessions.ts'
 import { bandTone, fill, GUIDE, isAheadOfPace, paceOf, referenceOf, reversedLevel, typicalOf } from '../../web/src/kpi.ts'
 import { cardOf } from '../../web/src/card.ts'
 import { labelsOf, lastKnown, PAGE_EN, pageOf } from '../../web/src/labels.ts'
@@ -697,6 +697,17 @@ test('a path reads as inside the project, a worktree as the project itself', () 
 test('a session is silent only past the idle heartbeat and its margin', () => {
   const at = new Map([['fresh', 100_000], ['heartbeat', 70_000], ['edge', 55_000], ['gone', 54_999]])
   assert.deepEqual([...silentIds(at, 100_000)], ['gone'])
+})
+
+test('idle and silent sessions can be cleared, never the one on screen, and stay away until they work again', () => {
+  const snap = (turnLive) => ({ v: 1, main: { turnLive }, active: [], agents: [] })
+  const sessions = new Map([['shown', snap(false)], ['idle', snap(false)], ['busy', snap(true)], ['gone', snap(true)]])
+  assert.deepEqual(quietIds(sessions, new Set(['gone']), 'shown'), ['idle', 'gone'])
+  assert.equal(staysAway(snap(false), 0, true), true)
+  assert.equal(staysAway(snap(true), 0, true), false)
+  // Put away while silent, a session is back with its first report, idle or not.
+  assert.equal(staysAway(snap(false), 0, false), false)
+  assert.equal(staysAway(snap(true), 45_001, false), true)
 })
 
 test('the session on screen stays when another starts; leaving it resets what belonged to it', () => {

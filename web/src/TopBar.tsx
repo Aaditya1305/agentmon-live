@@ -8,17 +8,19 @@ import { toneVar } from './ui/Pill.tsx'
 import { fill } from './kpi.ts'
 import { labelsOf, type Page } from './labels.ts'
 import { shapeView } from './view.ts'
-import { chooseView, hasNoSignal, pick, requestPane, set, setTheme, useClock, useStore, type State, type Theme } from './store.ts'
+import { chooseView, dismissQuiet, hasNoSignal, pick, quietSessions, requestPane, set, setTheme, useClock, useStore, type State, type Theme } from './store.ts'
 
 const NEXT: Record<Theme, Theme> = { auto: 'dark', dark: 'light', light: 'auto' }
 
 const START_ITEM = 'agentmon-start'
+const CLEAR_ITEM = 'agentmon-clear'
 const START_URL = 'https://codenotary.com/agentmon-start'
 const STARS = 'https://github.com/codenotary/agentmon-live'
 
 // A Select item, not a link: Radix keeps keyboard focus on its items, so a plain link there could not be reached.
 function choose(id: string) {
   if (id === START_ITEM) window.open(START_URL, '_blank', 'noopener')
+  else if (id === CLEAR_ITEM) dismissQuiet()
   else pick(id)
 }
 
@@ -54,6 +56,7 @@ function detailOf(x: WebSnapshot, p: Page, st: State): string {
 function SessionPicker({ s, p, sessions }: { s: WebSnapshot; p: Page; sessions: ReadonlyMap<string, WebSnapshot> }) {
   const st = useStore()
   const names = sessionNames(sessions)
+  const quiet = quietSessions(st).length
   return (
     <Select.Root value={s.session.id} onValueChange={choose}>
       <Select.Trigger className="select-trigger" id="picker" aria-label={`${whereOf(s)}, ${s.v === 1 ? stateWord(s, p, st) : ''}`} title={whereOf(s)}>
@@ -72,6 +75,7 @@ function SessionPicker({ s, p, sessions }: { s: WebSnapshot; p: Page; sessions: 
                 <span className="select-detail">{detailOf(x, p, st)}</span>
               </Select.Item>
             ))}
+            {quiet > 0 ? <Select.Item value={CLEAR_ITEM} className="select-item select-foot" data-testid="clear-quiet"><Select.ItemText>{fill(p.clearQuiet, { n: quiet })}</Select.ItemText></Select.Item> : null}
             <Select.Item value={START_ITEM} className="select-item select-foot" data-testid="start-link"><Select.ItemText>{p.startLink}</Select.ItemText></Select.Item>
           </Select.Viewport>
         </Select.Content>

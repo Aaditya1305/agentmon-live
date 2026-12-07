@@ -65,6 +65,7 @@ export const es: Strings = {
       repeatedApprovals: 'Aprobaciones repetidas',
       gatePassed: 'Control final superado',
       startLink: '¿Necesitas una vista combinada? Prueba AgentMon Start',
+      clearQuiet: 'Quitar las sesiones inactivas o sin señal ({n})',
       star: 'Star Us',
       gateSent: 'Control final: devuelto',
       gateOpen: 'Control final: pendientes',
