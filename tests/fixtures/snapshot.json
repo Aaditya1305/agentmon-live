@@ -67,6 +67,9 @@
       "ofInputTokens": "of input tokens",
       "cacheLeft": "{ttl} · {t} left",
       "cacheExpired": "{ttl} · expired",
+      "cacheNext": "next ≈{a} · ≈{b} if expired",
+      "cacheNextCold": "≈{b} to write again",
+      "cacheIfExpired": "≈{b} if expired",
       "ofAutoCompact": "{pct}% of auto-compact threshold",
       "ofSessionTime": "{pct}% of session time",
       "tokens": "Tokens",
@@ -265,7 +268,7 @@
     ],
     "usd": 8.42,
     "compactPct": 78,
-    "cache": { "ttl": "1h", "expiresAt": 1793804104000 }
+    "cache": { "ttl": "1h", "expiresAt": 1793804104000, "readUsd": 0.12, "writeUsd": 1.9 }
   },
   "turns": [
     {

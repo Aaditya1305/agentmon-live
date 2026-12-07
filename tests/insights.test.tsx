@@ -1,7 +1,7 @@
 import type { TestBody } from 'claude-code/testing'
 import { expect, mock, test } from 'claude-code/testing'
 
-import { areaOf, cacheLeftMs, cacheSeen, cacheState, cells, dur, focusList, isCorrection, isNewTask, liveBuckets, peakEnd, sparkline } from '../hooks/insights'
+import { areaOf, cacheCost, cacheLeftMs, cacheSeen, cacheState, cells, dur, focusList, isCorrection, isNewTask, liveBuckets, peakEnd, sparkline } from '../hooks/insights'
 import { applyOptions } from '../hooks/options'
 import { EMPTY_INSIGHTS, shapeInsights } from '../hooks/state'
 import { entries, withOptions } from './options-helper'
@@ -311,6 +311,10 @@ test('a request tells the cache lifetime: a write names it, a read renews it, ne
   expect(cacheSeen(hour, u(0), 70)).toEqual(hour)
 
   expect(cacheLeftMs({}, 0)).toBeUndefined()
+  // The next prompt's price for the context, read or written again; none without both rates or under a cent.
+  expect(cacheCost({ rewriteRate: 0.5, readRate: 0.25 }, 4)).toEqual({ read: 1, write: 2 })
+  expect(cacheCost({ rewriteRate: 0.5 }, 4)).toBeUndefined()
+  expect(cacheCost({ rewriteRate: 0.5, readRate: 0.25 }, 0)).toBeUndefined()
   expect(cacheLeftMs({ cacheAt: 0, cacheTtl: '5m' }, 240_000)).toBe(60_000)
   expect(cacheLeftMs({ cacheAt: 0, cacheTtl: '1h' }, 4_000_000)).toBe(0)
   expect(cacheState({ cacheAt: 0 }, 0)).toBeUndefined()
@@ -333,7 +337,7 @@ test('the context warning counts against the auto-compact threshold where one is
 test('the pane names the cache lifetime a request reported, and what a compaction freed', async ($, on) => {
   withOptions(on, { layout: 'classic' })
   const clock = mock.clock(on)
-  engine(on, 30)
+  engine(on, 30, { categories: [], mcpTools: [], memoryFiles: [], isAutoCompactEnabled: true, autoCompactThreshold: 500_000 })
   on('session.compact', () => ({ messages: [{ role: 'user', text: 'summary', toolUses: [] }] }))
   on('turn.step', async function* () {
     return { turnId: 'm1', index: 0, answer: '', toolUses: [], stopReason: 'end_turn' as const, usage: { ...USAGE(1000, 39_000), cache_creation_input_tokens: 10_000, ephemeral_5m_input_tokens: 0, ephemeral_1h_input_tokens: 10_000 } }
@@ -347,6 +351,10 @@ test('the pane names the cache lifetime a request reported, and what a compactio
   const ui = await $.ui.mount(PANE)
   expect(await ui.find({ type: 'Text', text: /1h · until \d\d:\d\d/ })).toBeTruthy()
   expect(await ui.find({ type: 'Text', text: /hit 78% this session/ })).toBeTruthy()
+  // 300k tokens on Opus 5.5: read at $0.20 per million, written again for an hour at $8.
+  expect(await ui.find({ type: 'Text', text: /next prompt ≈\$0\.06 · ≈\$2\.40 once expired/ })).toBeTruthy()
+  // The threshold at half the window is marked at half the bar.
+  expect(await ui.find({ type: 'Text', text: /^▕█{7}▎ {4}╎ {11}▏$/ })).toBeTruthy()
   // 300k before the compaction, 50k at the first request after it.
   expect(await ui.find({ type: 'Text', text: /1× compacted −250\.0k/ })).toBeTruthy()
   await ui.unmount()
