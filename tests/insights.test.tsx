@@ -4,7 +4,7 @@ import { expect, mock, test } from 'claude-code/testing'
 import { areaOf, cells, dur, focusList, isCorrection, isNewTask, liveBuckets, peakEnd, sparkline } from '../hooks/insights'
 import { applyOptions } from '../hooks/options'
 import { EMPTY_INSIGHTS, shapeInsights } from '../hooks/state'
-import { withOptions } from './options-helper'
+import { entries, withOptions } from './options-helper'
 
 type On = Parameters<TestBody>[1]
 
@@ -112,7 +112,9 @@ test('a turn is split into model, tool and approval time', async ($, on) => {
     return { isFilled: true }
   })
   on('tool.check', () => ({ decision: asking ? 'ask' : 'allow' }))
+  const seen = entries()
   on('tool.call', async (_, e) => {
+    seen.enter()
     await clock.sleep(e.tool === 'Bash' ? 40_000 : 6000)
     return { result: {}, text: 'x'.repeat(e.tool === 'Read' ? 60_000 : 10) }
   })
@@ -127,9 +129,11 @@ test('a turn is split into model, tool and approval time', async ($, on) => {
   await clock.advance(10_000)
   await step
   const read = $.tool.call({ tool: 'Read', file_path: '/repo/hooks/big.json', tool_use_id: 'r1' })
+  await seen.reached(1)
   await clock.advance(6000)
   await read
   const bash = $.tool.call({ tool: 'Bash', command: 'npm run build', tool_use_id: 'b1' })
+  await seen.reached(2)
   await clock.settle()
   asking = true
   await $.tool.check({ tool: 'Bash', input: { command: 'npm run build' }, tool_use_id: 'b1' })
@@ -163,8 +167,10 @@ test('a turn is split into model, tool and approval time', async ($, on) => {
 test('the same failing call three times is a loop; a long call in flight is slow', async ($, on) => {
   const clock = mock.clock(on)
   engine(on)
+  const seen = entries()
   on('tool.call', async (_, e) => {
     if (e.tool === 'Bash' && (e as { command?: string }).command === 'npm test') return { result: {}, text: 'FAIL', isError: true }
+    seen.enter()
     await clock.sleep(100_000)
     return { result: {} }
   })
@@ -173,6 +179,7 @@ test('the same failing call three times is a loop; a long call in flight is slow
   await $.turn.start({ text: 'fix', turnId: 'm1' })
   for (let i = 0; i < 3; i++) await $.tool.call({ tool: 'Bash', command: 'npm test' })
   const hang = $.tool.call({ tool: 'Bash', command: 'npm run dev', tool_use_id: 'h1' })
+  await seen.reached(1)
   await clock.advance(90_000)
 
   const ui = await $.ui.mount(PANE)
@@ -185,7 +192,7 @@ test('the same failing call three times is a loop; a long call in flight is slow
   expect(left).toEqual(['ERROR', 'FAILED'])
   await ui.press({ key: 'attention:dismiss' })
   expect(await ui.find({ type: 'Text', text: /nothing needs you/ })).toBeTruthy()
-  await clock.advance(10_000)
+  await clock.advance(11_000)
   await hang
   await ui.unmount()
 })
@@ -334,7 +341,9 @@ test('focus and insights draw on desktop too', async ($, on) => {
   withOptions(on, { layout: 'classic' })
   const clock = mock.clock(on)
   engine(on, 90)
+  const seen = entries()
   on('tool.call', async () => {
+    seen.enter()
     await clock.sleep(7000)
     return { result: {}, text: 'ok' }
   })
@@ -342,6 +351,7 @@ test('focus and insights draw on desktop too', async ($, on) => {
   await $.turn.start({ text: 'go', turnId: 'm1' })
   // Grep is not in this build's typed tool list; the engine still raises it.
   const call = $.tool.call({ tool: 'Grep', pattern: 'x', path: '/repo/src/api' } as never)
+  await seen.reached(1)
   await clock.advance(7000)
   await call
   await $.turn.complete({ answer: 'ok', durationMs: 7000, isAborted: false, turnId: 'm1', reason: 'answer' })
