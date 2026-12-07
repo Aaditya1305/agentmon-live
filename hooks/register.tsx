@@ -207,8 +207,6 @@ async function trackTasks($: EngineInterface, call: { tool: string }, result: un
 let clk = newClock(0, false)
 // The main context before a compaction, until the next request says what it freed.
 let beforeCompact: number | undefined
-// The turn under way began after the prompt cache had expired.
-let isTurnCold = false
 
 // The cache's lifetime after a main-loop request, and what writing the whole context again would cost per token at it.
 function cacheNow(v: Insights, u: Parameters<typeof cacheSeen>[1], at: number, total: number, model: string): Partial<Insights> {
@@ -281,7 +279,7 @@ async function finishTurn($: EngineInterface, durationMs: number, isContinued: b
     for (const [k, ms] of Object.entries(done.buckets)) session[k] = (session[k] ?? 0) + ms
     const here = Object.keys(v.turnAreas)
     const past = v.pastAreas ?? []
-    const cache = { ...(v.cacheTotal > 0 ? { cachePct: Math.round((v.cacheRead / v.cacheTotal) * 100) } : {}), ...(isTurnCold ? { isCold: true } : {}) }
+    const cache = v.cacheTotal > 0 ? { cachePct: Math.round((v.cacheRead / v.cacheTotal) * 100) } : {}
     const last = { ...done, ...cache, ...(isNewTask(here, past, done.ctxStart) ? { isNewTask: true } : {}) }
     const pastAreas = [...new Set([...past, ...here])].slice(-KEEP_AREAS)
     return { ...v, turn: undefined, last, session, sessionWall: v.sessionWall + done.wallMs, turns: v.turns + (isContinued ? 0 : 1), lastActive: endedAt, pastAreas }
@@ -586,7 +584,7 @@ export const register: Register = on => {
       }
       turn.prompt = mask(e.text)
       turn.startedAt = await $.clock.now()
-      isTurnCold = cacheLeftMs(await read($, insights), turn.startedAt) === 0
+      const isCold = cacheLeftMs(await read($, insights), turn.startedAt) === 0
       resetTurn(turn, await read($, checks))
       noteWorkAtStart($, turn)
       blockAt = undefined
@@ -598,6 +596,7 @@ export const register: Register = on => {
       void debug($, 'turn.start', { prompt_chars: e.text.length, isFix })
       clk = newClock(turnAt, true)
       clk.prompt = turn.prompt.slice(0, TURN_PROMPT)
+      clk.isCold = isCold
       await Promise.all([
         update($, stats, s => ({ ...s, streak: 0 })),
         update($, main, v => ({ ...v, turnAt, turnLive: true })),
