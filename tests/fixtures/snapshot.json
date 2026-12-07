@@ -351,6 +351,7 @@
         "model": 60000,
         "shell": 40000
       },
+      "cachePct": 96,
       "isLive": true,
       "prompt": "Refactor the review helpers"
     }
