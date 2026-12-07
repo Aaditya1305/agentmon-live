@@ -5,7 +5,7 @@ import type { Active, Call, Card, Check, Files, Insights, Learned, LogLine, Main
 import { debug } from './debuglog'
 import type { Strings } from './i18n'
 import type { Insight } from './insights'
-import { bucketName, focusList, liveBuckets, needsYou } from './insights'
+import { bucketName, compactPct, focusList, liveBuckets, needsYou, TTL_MS } from './insights'
 import { learnedItems } from './learn'
 import { droppedLines } from './testreview'
 import { cfg, INIT, liveStatus, liveTurn, PANE, shapeInsights } from './state'
@@ -123,6 +123,8 @@ export function toSnapshot(p: SnapshotParts): WebSnapshot {
       ctxPct: p.usage.context.percent,
       ctxTokens: p.usage.context.tokens,
       ctxWindow: p.usage.context.window,
+      compactPct: compactPct(p.usage.context.tokens, ins.compactAt),
+      cache: ins.cacheAt === undefined || ins.cacheTtl === undefined ? undefined : { ttl: ins.cacheTtl, expiresAt: ins.cacheAt + TTL_MS[ins.cacheTtl] },
       rate: p.usage.rateLimits.map(r => ({ kind: r.kind, pct: r.percentUsed, resetsAt: resetMs(r.resetsAt) })),
       usd: p.usage.cost?.usd ?? 0,
     },

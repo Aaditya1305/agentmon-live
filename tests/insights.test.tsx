@@ -1,7 +1,7 @@
 import type { TestBody } from 'claude-code/testing'
 import { expect, mock, test } from 'claude-code/testing'
 
-import { areaOf, cells, dur, focusList, isCorrection, isNewTask, liveBuckets, peakEnd, sparkline } from '../hooks/insights'
+import { areaOf, cacheLeftMs, cacheSeen, cacheState, cells, dur, focusList, isCorrection, isNewTask, liveBuckets, peakEnd, sparkline } from '../hooks/insights'
 import { applyOptions } from '../hooks/options'
 import { EMPTY_INSIGHTS, shapeInsights } from '../hooks/state'
 import { entries, withOptions } from './options-helper'
@@ -287,11 +287,69 @@ test('plan readings build the pace; a new window starts a fresh list', async ($,
 
 test('a large session idle past the cache life warns before the next prompt', async () => {
   const now = 10 * 3_600_000
-  const cold = (idleMin: number, tokens: number) =>
-    focusList({ ins: { ...EMPTY_INSIGHTS, lastActive: now - idleMin * 60_000 }, doing: [], agents: [], window: 1000000, tokens, now }).filter(x => x.tag === 'cold')
+  const cold = (idleMin: number, tokens: number, more: Partial<typeof EMPTY_INSIGHTS> = { cacheTtl: '1h' }) =>
+    focusList({ ins: { ...EMPTY_INSIGHTS, lastActive: now - idleMin * 60_000, cacheAt: now - idleMin * 60_000, ...more }, doing: [], agents: [], window: 1000000, tokens, now }).filter(x => x.tag === 'cold')
   expect(cold(70, 180_000).map(x => x.text)).toEqual(['prompt cache expired · idle 1h10m · the next prompt re-writes ≈180.0k tokens · /compact first'])
   expect(cold(40, 180_000)).toEqual([])
   expect(cold(70, 120_000)).toEqual([])
+  // A five-minute cache is gone long before the hour, and a known price says what the re-write costs.
+  expect(cold(6, 180_000, { cacheTtl: '5m', rewriteRate: 5 / 1e6 }).map(x => x.text)).toEqual(['prompt cache expired · idle 6m00s · the next prompt re-writes ≈180.0k tokens (≈$0.90) · /compact first'])
+  expect(cold(4, 180_000, { cacheTtl: '5m' })).toEqual([])
+  // No request reported a lifetime: unknown, not expired.
+  expect(cold(70, 180_000, {})).toEqual([])
+})
+
+test('a request tells the cache lifetime: a write names it, a read renews it, neither leaves it', () => {
+  const u = (read: number, m5?: number, h1?: number) => ({ cache_read_input_tokens: read, cache_creation_input_tokens: (m5 ?? 0) + (h1 ?? 0), ephemeral_5m_input_tokens: m5, ephemeral_1h_input_tokens: h1 })
+  expect(cacheSeen({}, u(0), 10)).toEqual({ cacheAt: undefined, cacheTtl: undefined })
+  expect(cacheSeen({}, u(500), 10)).toEqual({ cacheAt: 10, cacheTtl: undefined })
+  const hour = cacheSeen({}, u(0, 0, 900), 10)
+  expect(hour).toEqual({ cacheAt: 10, cacheTtl: '1h' })
+  expect(cacheSeen(hour, u(900), 50)).toEqual({ cacheAt: 50, cacheTtl: '1h' })
+  // It wrote both: the shorter one decides.
+  expect(cacheSeen(hour, u(0, 100, 900), 60)).toEqual({ cacheAt: 60, cacheTtl: '5m' })
+  expect(cacheSeen(hour, u(0), 70)).toEqual(hour)
+
+  expect(cacheLeftMs({}, 0)).toBeUndefined()
+  expect(cacheLeftMs({ cacheAt: 0, cacheTtl: '5m' }, 240_000)).toBe(60_000)
+  expect(cacheLeftMs({ cacheAt: 0, cacheTtl: '1h' }, 4_000_000)).toBe(0)
+  expect(cacheState({ cacheAt: 0 }, 0)).toBeUndefined()
+  expect(cacheState({ cacheAt: 0, cacheTtl: '1h' }, 60_000)).toBe('warm')
+  expect(cacheState({ cacheAt: 0, cacheTtl: '1h' }, 50 * 60_000)).toBe('expiring')
+  expect(cacheState({ cacheAt: 0, cacheTtl: '5m' }, 300_000)).toBe('cold')
+})
+
+test('the context warning counts against the auto-compact threshold where one is known', () => {
+  const warn = (tokens: number, compactAt?: number, percent?: number) =>
+    focusList({ ins: { ...EMPTY_INSIGHTS, compactAt }, doing: [], agents: [], window: 1_000_000, tokens, percent, now: 0 }).filter(x => x.tag === 'context').map(x => [x.color, x.text])
+  expect(warn(140_000, 200_000, 14)).toEqual([])
+  expect(warn(150_000, 200_000, 15)).toEqual([['yellow', 'context 75% of the auto-compact threshold · approaching compaction']])
+  expect(warn(180_000, 200_000, 18)).toEqual([['red', 'context 90% of the auto-compact threshold · compaction is likely soon']])
+  // Auto-compaction off or its threshold unknown: the window is all there is to measure against.
+  expect(warn(850_000, undefined, 85)).toEqual([['red', 'context 85% of the window']])
+  expect(warn(700_000, undefined, 70)).toEqual([])
+})
+
+test('the pane names the cache lifetime a request reported, and what a compaction freed', async ($, on) => {
+  withOptions(on, { layout: 'classic' })
+  const clock = mock.clock(on)
+  engine(on, 30)
+  on('session.compact', () => ({ messages: [{ role: 'user', text: 'summary', toolUses: [] }] }))
+  on('turn.step', async function* () {
+    return { turnId: 'm1', index: 0, answer: '', toolUses: [], stopReason: 'end_turn' as const, usage: { ...USAGE(1000, 39_000), cache_creation_input_tokens: 10_000, ephemeral_5m_input_tokens: 0, ephemeral_1h_input_tokens: 10_000 } }
+  })
+  await $.session.start({ cwd: '/repo', surface: 'terminal', isInteractive: true })
+  await $.session.compact({ trigger: 'auto', messages: [{ role: 'user', text: 'long', toolUses: [] }] })
+  await $.turn.start({ text: 'go', turnId: 'm1' })
+  await drain($.turn.step({ turnId: 'm1', index: 0, model: 'claude-opus-5-5', messageCount: 1 }))
+  await $.turn.complete({ answer: 'ok', durationMs: 1000, isAborted: false, turnId: 'm1', reason: 'answer' })
+  await clock.settle()
+  const ui = await $.ui.mount(PANE)
+  expect(await ui.find({ type: 'Text', text: /1h · until \d\d:\d\d/ })).toBeTruthy()
+  expect(await ui.find({ type: 'Text', text: /hit 78% this session/ })).toBeTruthy()
+  // 300k before the compaction, 50k at the first request after it.
+  expect(await ui.find({ type: 'Text', text: /1× compacted −250\.0k/ })).toBeTruthy()
+  await ui.unmount()
 })
 
 test('peak hours are weekdays 05:00 to 11:00 Pacific, and show only with plan windows', async () => {
@@ -314,7 +372,7 @@ test('the german pane names the insights', async ($, on) => {
   await $.session.start({ cwd: '/repo', surface: 'terminal', isInteractive: true })
   await clock.settle()
   const ui = await $.ui.mount(PANE)
-  expect(await ui.find({ type: 'Text', text: /^ KONTEXT  Kontext 85% · Verdichtung steht bevor/ })).toBeTruthy()
+  expect(await ui.find({ type: 'Text', text: /^ KONTEXT  Kontext 85% des Fensters/ })).toBeTruthy()
   expect(await ui.find({ type: 'Text', text: /FOKUS/ })).toBeTruthy()
   await ui.unmount()
 })
@@ -358,7 +416,7 @@ test('focus and insights draw on desktop too', async ($, on) => {
   await clock.settle()
   for (const surface of ['terminal', 'desktop'] as const) {
     const ui = await $.ui.mount({ ...PANE, surface })
-    expect(await ui.find({ type: 'Text', text: /context 90% · compaction is near/ })).toBeTruthy()
+    expect(await ui.find({ type: 'Text', text: /context 90% of the window/ })).toBeTruthy()
     expect(await ui.find({ type: 'Text', text: /^\s+7\.0s Grep/ })).toBeTruthy()
     await ui.unmount()
   }

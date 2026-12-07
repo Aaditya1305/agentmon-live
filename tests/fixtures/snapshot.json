@@ -65,6 +65,9 @@
       "onPace": "on pace",
       "aheadOfPace": "ahead of pace",
       "ofInputTokens": "of input tokens",
+      "cacheLeft": "{ttl} · {t} left",
+      "cacheExpired": "{ttl} · expired",
+      "ofAutoCompact": "{pct}% of auto-compact threshold",
       "ofSessionTime": "{pct}% of session time",
       "tokens": "Tokens",
       "commands": "Commands",
@@ -260,7 +263,9 @@
         "resetsAt": 1793911000000
       }
     ],
-    "usd": 8.42
+    "usd": 8.42,
+    "compactPct": 78,
+    "cache": { "ttl": "1h", "expiresAt": 1793804104000 }
   },
   "turns": [
     {
