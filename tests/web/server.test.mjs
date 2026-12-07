@@ -290,6 +290,21 @@ test('ensure starts one detached server; a second ensure finds it', async () => 
   assert.equal((await waitUp(27430)).status, 200)
 })
 
+test('ensure moves past a port an outgoing connection holds as its source', async () => {
+  // The kernel picks the source port: only such a port blocks a listener while it refuses a probe.
+  const peer = createServer().listen(0, '127.0.0.1')
+  await new Promise(done => peer.once('listening', done))
+  const out = connect(peer.address().port, '127.0.0.1')
+  await new Promise(done => out.once('connect', done))
+  const held = out.localPort
+  const env = { ...process.env, AGENTMON_WEB_TTL_MS: '500', AGENTMON_WEB_IDLE_MS: '500', AGENTMON_WEB_SWEEP_MS: '100' }
+  const r = spawnSync(process.execPath, [WEB, 'ensure', String(held)], { env, encoding: 'utf8', timeout: 8000 })
+  out.destroy()
+  peer.close()
+  assert.equal(r.status, 0)
+  assert.ok(JSON.parse(r.stdout).port > held)
+})
+
 test('three sessions starting at once share one server on one port', async () => {
   const env = { ...process.env, AGENTMON_WEB_TTL_MS: '500', AGENTMON_WEB_IDLE_MS: '500', AGENTMON_WEB_SWEEP_MS: '100' }
   const run = () => new Promise(done => {

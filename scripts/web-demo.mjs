@@ -5,7 +5,7 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
-const PORT = process.argv[2] ?? '47391'
+const PORT = process.argv[2] ?? '27393'
 const STEP_MS = 500
 const CALL_EVERY = 5
 const server = spawn(process.execPath, [join(ROOT, 'server/web.mjs'), 'serve', PORT], { stdio: 'inherit', env: { ...process.env, KIROCREW_HOME: '/nonexistent', CODEX_HOME: '/nonexistent' } })
