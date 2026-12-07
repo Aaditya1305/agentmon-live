@@ -350,6 +350,9 @@ test('pushTurn keeps each finished turn once, the last 50', () => {
   for (let i = 2; i < 60; i += 1) ring = pushTurn(ring, turn(i))
   expect(ring.length).toBe(50)
   expect(ring[0]!.startedAt).toBe(10)
+  // A turn's cache share and its cold start go to the page; a turn without them sends neither.
+  expect(pushTurn([], { ...turn(1), cachePct: 12, isCold: true })).toEqual([{ startedAt: 1, wallMs: 1, buckets: {}, cachePct: 12, isCold: true }])
+  expect(pushTurn([], turn(1))).toEqual([{ startedAt: 1, wallMs: 1, buckets: {} }])
 })
 
 test('a session starts the server and posts JSON to it, once while nothing changes', async ($, on) => {

@@ -2,12 +2,13 @@ import NumberFlow from '@number-flow/react'
 
 import type { Tone } from '../format.ts'
 import { toneVar } from './Pill.tsx'
+import { Sparkline } from './Sparkline.tsx'
 
 // Three quarters of a circle, opening downward.
 const ARC = 75
 const angleOf = (pct: number) => (Math.max(0, Math.min(100, pct)) / 100) * 270 - 135
 
-export function Gauge({ label, pct, tone, note, more, hint, tick, tickId = 'pace-tick', ring }: { label: string; pct: number | undefined; tone: Tone; note?: string; more?: string; hint?: string; tick?: number; tickId?: string; ring?: { part: number; tone: Tone } }) {
+export function Gauge({ label, pct, tone, note, more, hint, spark, tick, tickId = 'pace-tick', ring }: { label: string; pct: number | undefined; tone: Tone; note?: string; more?: string; hint?: string; spark?: { points: readonly number[]; label: string }; tick?: number; tickId?: string; ring?: { part: number; tone: Tone } }) {
   const filled = ((pct ?? 0) / 100) * ARC
   return (
     <div className="flex items-center gap-2 px-3 py-[18px]" role="img" title={hint} aria-label={`${label}: ${pct === undefined ? '—' : `${pct}%`}${note ? `, ${note}` : ''}${hint ?? more ? `, ${hint ?? more}` : ''}`}>
@@ -33,6 +34,7 @@ export function Gauge({ label, pct, tone, note, more, hint, tick, tickId = 'pace
         <span className="kpi-label block">{label}</span>
         {note ? <span className="block text-xs text-ink-3 tabular-nums">{note}</span> : null}
         {more ? <span className="block text-xs text-ink-3 tabular-nums">{more}</span> : null}
+        {spark && spark.points.length > 1 ? <Sparkline points={spark.points} label={spark.label} className="mt-0.5 h-3 w-full max-w-16" /> : null}
       </span>
     </div>
   )

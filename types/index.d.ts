@@ -52,6 +52,9 @@ export type TurnTime = {
   since?: number
   // Doc files the main loop read in a turn that changed code and was not a refactor.
   docs?: string[]
+  // The share of the turn's input the prompt cache served, in percent, and whether the turn began after the cache had expired.
+  cachePct?: number
+  isCold?: boolean
   // The turn worked only in areas the session had not touched before, in an already large context.
   isNewTask?: boolean
 }
@@ -269,7 +272,7 @@ export type TestEdit = { path: string; removed: number; skips: number; at: numbe
 export type TestReview = { files: TestEdit[]; dropped: { command: string; ran: number; skipped: number; ranNow: number; skippedNow: number }[]; isGreen: boolean }
 
 // One turn on the web view's clock; `isLive` while it still runs. `attention`: the done gate's last score for it, when it judged the turn.
-export type WebTurn = { startedAt: number; wallMs: number; buckets: Record<string, number>; isLive?: boolean; prompt?: string; answer?: string; attention?: number }
+export type WebTurn = { startedAt: number; wallMs: number; buckets: Record<string, number>; isLive?: boolean; prompt?: string; answer?: string; attention?: number; cachePct?: number; isCold?: boolean }
 
 export type Actor = 'you' | 'model' | 'shell' | 'files' | 'web' | 'browser' | 'agents' | 'skills' | 'hooks' | 'mcp' | 'memory'
 // One model request of the main loop; `ms` is set once its answer is in. With a `note` it is a moment that is no call: a hook's context, a memory file loaded, a typed command.

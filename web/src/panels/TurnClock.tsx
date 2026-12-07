@@ -1,11 +1,12 @@
 import * as Tooltip from '@radix-ui/react-tooltip'
-import { Timer } from 'lucide-react'
+import { Snowflake, Timer } from 'lucide-react'
 
 import type { WebSnapshot } from '../../../types/index'
 import { attentionTone, dur, firstLine, hhmm, RAMP_STEPS, rampColour, rankBuckets } from '../format.ts'
 import type { Labels } from '../labels.ts'
 import { useClock } from '../store.ts'
 import { Empty, Panel } from '../ui/Panel.tsx'
+import { reversedLevel } from '../kpi.ts'
 import { toneVar } from '../ui/Pill.tsx'
 
 const TURNS_SHOWN = 14
@@ -27,7 +28,7 @@ export function TurnClock({ s, l }: { s: WebSnapshot; l: Labels }) {
           const parts = ranked.filter(k => (t.buckets[k] ?? 0) > 0)
           const summary = parts.map(k => `${name(k)} ${dur(t.buckets[k])}`).join(' · ')
           return (
-            <div key={t.startedAt} className="grid grid-cols-[66px_minmax(0,1fr)_34px_72px] items-center gap-2.5 text-xs">
+            <div key={t.startedAt} className="grid grid-cols-[66px_minmax(0,1fr)_48px_34px_72px] items-center gap-2.5 text-xs">
               <span className={`whitespace-nowrap tabular-nums ${t.isLive ? 'text-signal-bright' : 'text-ink-3'}`} title={t.isLive ? p.running : undefined}>{hhmm(t.startedAt)}</span>
               <Tooltip.Root>
                 <Tooltip.Trigger asChild>
@@ -37,6 +38,7 @@ export function TurnClock({ s, l }: { s: WebSnapshot; l: Labels }) {
                 </Tooltip.Trigger>
                 <Tooltip.Portal><Tooltip.Content className="pop" sideOffset={6}>{t.prompt ? <b className="block font-semibold">{firstLine(t.prompt)}</b> : null}{summary}</Tooltip.Content></Tooltip.Portal>
               </Tooltip.Root>
+              <span className="inline-flex items-center justify-end gap-1 tabular-nums" style={{ color: toneVar(reversedLevel(t.cachePct)) }} title={t.isCold ? p.coldStart : t.cachePct === undefined ? undefined : p.cacheTurn} data-testid={t.isCold ? 'cold-turn' : undefined}>{t.isCold ? <Snowflake size={11} aria-label={p.coldStart} /> : null}{t.cachePct === undefined ? '' : `${t.cachePct}%`}</span>
               <span className="text-right tabular-nums" style={{ color: toneVar(attentionTone(t.attention)) }} title={t.attention === undefined ? undefined : p.attention}>{t.attention === undefined ? '' : `${t.attention}%`}</span>
               <span className="text-right text-ink-3 tabular-nums">{dur(t.isLive ? now - t.startedAt : t.wallMs)}</span>
             </div>
