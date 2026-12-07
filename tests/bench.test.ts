@@ -175,4 +175,10 @@ test('benchOf prices each message once, from its model and usage', () => {
   expect(Math.round((benchOf(text).usd ?? 0) * 100) / 100).toBe(11.2)
   expect(benchOf(msg('c', 'msg-c', 'gpt-5', { output_tokens: 1 })).usd).toBeUndefined()
   expect(priceUsd('claude-fable-5-1', { output_tokens: 1_000_000 })).toBe(50)
+  // A write kept for an hour costs twice the input price, one kept five minutes 1.25 times; a transcript names the hour's part under cache_creation.
+  expect(priceUsd('claude-opus-5-5', { cache_creation_input_tokens: 1_000_000 })).toBe(5)
+  expect(priceUsd('claude-opus-5-5', { cache_creation_input_tokens: 1_000_000, ephemeral_1h_input_tokens: 1_000_000 })).toBe(8)
+  expect(priceUsd('claude-opus-5-5', { cache_creation_input_tokens: 1_000_000, cache_creation: { ephemeral_1h_input_tokens: 400_000 } })).toBe(6.2)
+  expect(priceUsd('claude-fable-5-2', { cache_read_input_tokens: 1_000_000 })).toBe(0.2)
+  expect(priceUsd('claude-sonnet-5-5', { cache_read_input_tokens: 1_000_000 })).toBe(0.1)
 })

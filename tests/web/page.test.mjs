@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url'
 
 import { AGENT_ROWS, elapsedOf, endOf, groupLines, linesOf, medianOf, pipsOf, shownItems, sortLines, totalsOf } from '../../web/src/agents.ts'
 import { alertOf, keepEvents, keptEvents, kindOf, nextEvents, splitEvents } from '../../web/src/events.ts'
-import { agentNames, attentionTone, pathIn, blockedOf, callTime, chipsWith, kilo, countWord, editsSinceGreen, lastGreenAt, MAIN_KEY, nextRow, traceResult, whoKey, SECTION_KEYS, parseIds, pushPoint, resultOf, sessionNames, stateOf, tailOf, titleFor, toolGroup, whoOf } from '../../web/src/format.ts'
+import { agentNames, attentionTone, compactTone, pathIn, blockedOf, callTime, chipsWith, kilo, countWord, editsSinceGreen, lastGreenAt, MAIN_KEY, nextRow, traceResult, whoKey, SECTION_KEYS, parseIds, pushPoint, resultOf, sessionNames, stateOf, tailOf, titleFor, toolGroup, whoOf } from '../../web/src/format.ts'
 import { fileGroups } from '../../web/src/files.ts'
 import { chipCounts, foldAgents, logRows, matchesChip, sameRow, stripOf } from '../../web/src/logrows.ts'
 import { currentOf, sessionOfSlot, silentIds, withLive, withoutSessions, withSnapshot } from '../../web/src/sessions.ts'
@@ -342,6 +342,10 @@ test('positions stay on the track', () => {
   assert.equal(xOf(-5, 0, 100), 0)
   assert.equal(xOf(500, 0, 100), 100)
   assert.equal(xOf(1, 1, 1), 0)
+})
+
+test('the context gauge warns at the auto-compact levels the pane uses', () => {
+  assert.deepEqual([74, 75, 89, 90].map(compactTone), ['good', 'warn', 'warn', 'bad'])
 })
 
 test('history skips repeats and keeps to its cap', () => {

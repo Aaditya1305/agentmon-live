@@ -96,20 +96,23 @@ export function textOf(content: unknown): string {
   return typeof content === 'string' ? content : Array.isArray(content) ? content.map((c: { text?: string }) => c?.text ?? '').join('\n') : ''
 }
 
-// Dollars per million tokens: input, cache read, output; a cache write costs 1.25 × input on every model. The first match wins.
-// shortcut: list prices of 2026-10 by model family, update when a price changes or a family arrives.
+// Dollars per million tokens: input, cache read, output; a cache write costs 1.25 × input for five minutes and 2 × for an hour on every model. The first match wins.
+// shortcut: list prices of 2026-12 by model family, update when a price changes or a family arrives.
 const PRICES: [RegExp, number, number, number][] = [
+  [/fable-5-2|mythos-5-2/, 8, 0.2, 40],
   [/fable-5-1|mythos-5-1/, 10, 0.25, 50],
   [/fable|mythos/, 10, 1, 50],
   [/opus-5-5/, 4, 0.2, 20],
   [/opus/, 5, 0.5, 25],
+  [/sonnet-5-5/, 2, 0.1, 10],
   [/sonnet-5/, 2, 0.2, 10],
   [/sonnet/, 3, 0.3, 15],
   [/haiku-5/, 0.1, 0.01, 0.5],
   [/haiku/, 1, 0.1, 5],
 ]
 
-export type Usage = { input_tokens?: number; cache_read_input_tokens?: number; cache_creation_input_tokens?: number; output_tokens?: number }
+// `ephemeral_1h_input_tokens`: the part of the cache write kept for an hour; a transcript has it under `cache_creation`.
+export type Usage = { input_tokens?: number; cache_read_input_tokens?: number; cache_creation_input_tokens?: number; output_tokens?: number; ephemeral_1h_input_tokens?: number; cache_creation?: { ephemeral_1h_input_tokens?: number } }
 
 // What one request cost; undefined for a model the table does not know.
 export function priceUsd(model: string | undefined, u: Usage): number | undefined {
@@ -119,7 +122,9 @@ export function priceUsd(model: string | undefined, u: Usage): number | undefine
   // Haiku 5.5 charges five times its rates once the prompt passes 100k tokens.
   const tier = /haiku-5/.test(model ?? '') && (u.input_tokens ?? 0) + (u.cache_read_input_tokens ?? 0) + (u.cache_creation_input_tokens ?? 0) > 100_000 ? 5 : 1
   const [input, read, out] = [input0 * tier, read0 * tier, out0 * tier]
-  return ((u.input_tokens ?? 0) * input + (u.cache_read_input_tokens ?? 0) * read + (u.cache_creation_input_tokens ?? 0) * input * 1.25 + (u.output_tokens ?? 0) * out) / 1e6
+  const written = u.cache_creation_input_tokens ?? 0
+  const hour = Math.min(written, u.ephemeral_1h_input_tokens ?? u.cache_creation?.ephemeral_1h_input_tokens ?? 0)
+  return ((u.input_tokens ?? 0) * input + (u.cache_read_input_tokens ?? 0) * read + (written - hour) * input * 1.25 + hour * input * 2 + (u.output_tokens ?? 0) * out) / 1e6
 }
 
 export type Entry = Record<string, any>
