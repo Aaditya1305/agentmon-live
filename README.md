@@ -197,9 +197,9 @@ One page, with a rail that moves between its sections: [Overview](#overview) · 
 
 ### Overview
 
-Context, quotas, cache hits, cost and turns measured against their limits or your usual sessions, coloured good or bad. Pins move on a change and shake slightly while the page is connected. The top bar shows the last turn's attention score beside the done gate's result, the session list shows it per session, and the turn clock per turn.
+Context, quotas, cache hits, cost and turns measured against their limits or your usual sessions, coloured good or bad. The cache dial's ring drains with the prompt cache's life, its note says what the next prompt costs once the cache has expired, and the line under it draws the cache hit turn by turn. Pins move on a change and shake slightly while the page is connected. The top bar shows the last turn's attention score beside the done gate's result, the session list shows it per session, and the turn clock per turn.
 
-![Top band: dials for context, quotas and cache hits, rulers for cost, turns and time blocked on you, and a bar splitting tokens in and out](docs/web/band.png)
+![Top band: dials for context with the auto-compact mark, quotas and cache hits with the cache's remaining life and the next prompt's price, rulers for cost, turns and time blocked on you, and a bar splitting tokens in and out](docs/web/band.png)
 
 The agent flow shows who started whom, when each subagent handed back, the messages agents sent each other, and where a call failed. Dashed lanes are still running; dotted verticals are check runs, such as tests. Drag the strip on top to pick a time, or press 1, 5 or 15 min, and the waterfall below follows it.
 
