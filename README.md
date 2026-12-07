@@ -161,12 +161,12 @@ On another machine, forward the port under the same number and open the same add
 
 ## Why you want it
 
-- **See it happen.** Every agent, tool call and handoff, live in your browser, in the [agent flow](#overview).
+- **See it happen.** Every agent, tool call and handoff, live in your browser, in the [agent flow](#overview). A shell command sent to the background stays listed as running until it ends.
 - **Don't run out.** Cost, context and quota limits at a glance, and when `/clear` or `/compact` would save you money, and how long the prompt cache still holds. Focus warns when your 5-hour or weekly limit fills faster than it resets, with the time left until it is full, and when the session's cost passes the amount you set (`costAlert`).
 - **Know when to step in.** It raises a waiting approval, a stuck subagent or a failure loop. Press `i` and it drafts the follow-up question for you.
 - **Keep keys off GitHub.** Clicked "don't ask again" on a `curl` with your API token? It now sits in plain text in `.claude/settings.local.json`. AgentMon says so, in red when git would commit the file.
 - **Leave the desk.** Set `notifyUrl` to a Slack webhook or an [ntfy](https://ntfy.sh) topic and your phone tells you when a call waits for approval or the turn has ended.
-- **Trust "done".** Claude says all tests pass? AgentMon checks, and sends it back if they don't.
+- **Trust "done".** Claude says all tests pass? AgentMon checks, and sends it back if they don't. It reads the test, lint, typecheck and build commands of npm, pnpm, yarn, bun, Go, Cargo, pytest, Maven, .NET, make and Gradle, with Android tasks such as `./gradlew :app:testDebugUnitTest`.
 - **Know what to read.** Each finished turn gets an attention score from 0 to 100 with its reasons, such as code edited with no passing check after it, weakened tests, or a choice that should be yours. Below 30 is calm, from 60 the turn needs you. It only informs: it never holds up a stop.
 - **It learns your project.** It remembers flaky tools and recurring errors across sessions, and spots drift in your CLAUDE.md.
 - **Show it.** `Ctrl+K`, then **Save a session card**: a picture of the session's numbers and the done gate's result, ready to post.
