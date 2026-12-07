@@ -347,6 +347,7 @@ export const ja: Strings = {
   cacheUntil: time => `${time} まで`,
   cacheHit: pct => `このセッションのヒット率 ${pct}%`,
   cacheNext: (read, write) => `次のプロンプト ≈$${read} · 期限切れ後 ≈$${write}`,
+  cacheExpiring: (left, k, usd) => `プロンプトキャッシュは ${left} で期限切れ · その後は次のプロンプトで ≈${k} トークンを再書き込み${usd ? `（≈$${usd}）` : ''} · 今プロンプトを送るか /compact`,
   layoutCalm: '落ち着き',
   layoutClassic: 'クラシック',
   moreAgents: n => `他 ${n} 件のエージェント`,
