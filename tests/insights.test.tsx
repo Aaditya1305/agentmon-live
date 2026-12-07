@@ -165,7 +165,7 @@ test('the same failing call three times is a loop; a long call in flight is slow
   engine(on)
   on('tool.call', async (_, e) => {
     if (e.tool === 'Bash' && (e as { command?: string }).command === 'npm test') return { result: {}, text: 'FAIL', isError: true }
-    await clock.sleep(200_000)
+    await clock.sleep(100_000)
     return { result: {} }
   })
 
@@ -185,7 +185,7 @@ test('the same failing call three times is a loop; a long call in flight is slow
   expect(left).toEqual(['ERROR', 'FAILED'])
   await ui.press({ key: 'attention:dismiss' })
   expect(await ui.find({ type: 'Text', text: /nothing needs you/ })).toBeTruthy()
-  await clock.advance(200_000)
+  await clock.advance(10_000)
   await hang
   await ui.unmount()
 })

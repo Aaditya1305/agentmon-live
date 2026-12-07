@@ -1407,7 +1407,8 @@ test('the i hotkey skips an approval row to the first item with a prompt', async
   await $.tool.check({ tool: 'Bash', input: { command: 'git push' }, tool_use_id: 'u1' })
 
   const ui = await $.ui.mount(PANE)
-  expect(await ui.find({ type: 'Text', text: /^ APPROVAL  Bash git push/ })).toBeTruthy()
+  // This row was once missing on a slow runner: say what the pane drew in its place.
+  if (!(await ui.find({ type: 'Text', text: /^ APPROVAL  Bash git push/ }))) throw new Error(`no approval row in ${JSON.stringify((await ui.findAll({ type: 'Text', text: /./ })).map(x => x.text))}`)
   expect((await ui.find({ type: 'Button', key: 'investigate:1' }))?.props.hotkey).toBe('i')
   await ui.unmount()
   await clock.advance(1000)
