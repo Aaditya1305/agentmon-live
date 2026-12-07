@@ -9,7 +9,7 @@ import { chromium } from 'playwright'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 const OUT = join(ROOT, 'docs/web')
-const PORT = '47392'
+const PORT = '27392'
 const url = `http://127.0.0.1:${PORT}/`
 const raw = readFileSync(join(ROOT, 'tests/fixtures/snapshot.json'), 'utf8')
 const base = JSON.parse(raw.replaceAll('agent-radar', 'shop-api').replaceAll('parser.test', 'coupon.test').replaceAll('parse(', 'round(').replaceAll('web.test', 'payment.test'))
