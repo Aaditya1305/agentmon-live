@@ -72,12 +72,15 @@ async function call(port, path, { method = 'GET', headers = {}, body } = {}) {
 
 // Ten seconds: a loaded machine or a CI runner can take longer than three to start a server.
 async function waitUp(port) {
+  let why
   for (let i = 0; i < 200; i += 1) {
-    const r = await call(port, '/health').catch(() => undefined)
+    const r = await call(port, '/health').catch(e => void (why = e.code ?? e.message))
     if (r) return r
     await new Promise(done => setTimeout(done, 50))
   }
-  throw new Error(`no server on ${port}`)
+  // Whether the server died or never answered is the first thing to know about a start that failed.
+  const child = children.find(c => c.spawnargs.includes(String(port)))
+  throw new Error(`no server on ${port}: last request ${why}, server exit code ${child?.exitCode}, signal ${child?.signalCode}`)
 }
 
 const post = (port, id, value, headers = {}) =>
