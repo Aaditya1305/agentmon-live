@@ -49,7 +49,10 @@ export function Instruments({ s, p, trend }: { s: WebSnapshot; p: Page; trend: T
   // The ring drains over the cache's lifetime; `5m` and `1h` are the only two.
   const cacheLeft = kept ? Math.max(0, kept.expiresAt - now) / (kept.ttl === '1h' ? 3_600_000 : 300_000) : 0
   const cacheRing = kept ? { part: cacheLeft, tone: (cacheLeft > 0.2 ? 'good' : 'warn') as Tone } : undefined
-  const cacheMore = kept?.writeUsd === undefined ? undefined : kept.expiresAt > now && kept.readUsd !== undefined ? fill(p.cacheNext, { a: usdText(kept.readUsd), b: usdText(kept.writeUsd) }) : fill(p.cacheNextCold, { b: usdText(kept.writeUsd) })
+  const isWarm = kept !== undefined && kept.expiresAt > now
+  const cacheMore = kept?.writeUsd === undefined ? undefined : fill(isWarm ? p.cacheIfExpired : p.cacheNextCold, { b: usdText(kept.writeUsd) })
+  // Both prices need more room than the dial's note has.
+  const cacheHint = isWarm && kept.readUsd !== undefined && kept.writeUsd !== undefined ? fill(p.cacheNext, { a: usdText(kept.readUsd), b: usdText(kept.writeUsd) }) : undefined
   const quotaGauge = (kind: string, key: string, label: string) => {
     const rate = s.usage.rate.find(r => r.kind === kind)
     // Without a plan's limits there is nothing to show until a value exists.
@@ -73,7 +76,7 @@ export function Instruments({ s, p, trend }: { s: WebSnapshot; p: Page; trend: T
     <button key="ctx" type="button" className="cursor-pointer text-left hover:bg-surface-1" aria-expanded={isContextOpen} data-testid="context-gauge" onClick={() => setContextOpen(!isContextOpen)}><Gauge label={p.context} pct={ctxPct} tone={compactPct === undefined ? levelOf(ctxPct) : compactTone(compactPct)} tick={ctxPct === undefined || !compactPct ? undefined : (ctxPct / compactPct) * 100} tickId="compact-tick" note={compactPct !== undefined ? fill(p.ofAutoCompact, { pct: compactPct }) : ctxTokens === undefined || ctxWindow === undefined ? undefined : fill(p.relOf, { a: kilo(ctxTokens), b: kilo(ctxWindow) })} /></button>,
     quotaGauge('five_hour', 'five', p.quota5h),
     quotaGauge('seven_day', 'seven', p.quota),
-    <Gauge key="cache" label={p.cacheHit} pct={cache} tone={reversedLevel(cache)} note={kept ? fill(kept.expiresAt > now ? p.cacheLeft : p.cacheExpired, { ttl: kept.ttl, t: dur(kept.expiresAt - now) }) : cache === undefined ? undefined : p.ofInputTokens} more={cacheMore} ring={cacheRing} />,
+    <Gauge key="cache" label={p.cacheHit} pct={cache} tone={reversedLevel(cache)} note={kept ? fill(kept.expiresAt > now ? p.cacheLeft : p.cacheExpired, { ttl: kept.ttl, t: dur(kept.expiresAt - now) }) : cache === undefined ? undefined : p.ofInputTokens} more={cacheMore} hint={cacheHint} ring={cacheRing} />,
     s.usage.credits !== undefined ? <Stat key="cost" label={p.credits}><NumberFlow value={s.usage.credits} format={{ minimumFractionDigits: 2, maximumFractionDigits: 2 }} /></Stat> : <Stat key="cost" label={p.cost} tone={usdTone} foot={referenceFoot(usd, usdRef, usdText(usdRef.value), usdTone, [{ to: 50, tone: 'good' }, { to: 75, tone: 'warn' }, { to: 100, tone: 'bad' }], p)}>
       <NumberFlow value={usd} locales="en-US" format={{ style: 'currency', currency: 'USD' }} />
       <Sparkline points={trend?.usd ?? []} label={p.cost} className="h-4 min-w-0 flex-1" />

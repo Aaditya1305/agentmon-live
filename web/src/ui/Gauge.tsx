@@ -7,10 +7,10 @@ import { toneVar } from './Pill.tsx'
 const ARC = 75
 const angleOf = (pct: number) => (Math.max(0, Math.min(100, pct)) / 100) * 270 - 135
 
-export function Gauge({ label, pct, tone, note, more, tick, tickId = 'pace-tick', ring }: { label: string; pct: number | undefined; tone: Tone; note?: string; more?: string; tick?: number; tickId?: string; ring?: { part: number; tone: Tone } }) {
+export function Gauge({ label, pct, tone, note, more, hint, tick, tickId = 'pace-tick', ring }: { label: string; pct: number | undefined; tone: Tone; note?: string; more?: string; hint?: string; tick?: number; tickId?: string; ring?: { part: number; tone: Tone } }) {
   const filled = ((pct ?? 0) / 100) * ARC
   return (
-    <div className="flex items-center gap-2 px-3 py-[18px]" role="img" aria-label={`${label}: ${pct === undefined ? '—' : `${pct}%`}${note ? `, ${note}` : ''}${more ? `, ${more}` : ''}`}>
+    <div className="flex items-center gap-2 px-3 py-[18px]" role="img" title={hint} aria-label={`${label}: ${pct === undefined ? '—' : `${pct}%`}${note ? `, ${note}` : ''}${hint ?? more ? `, ${hint ?? more}` : ''}`}>
       <div className="relative size-16 flex-none">
         <svg viewBox="0 0 64 64" className="size-full" aria-hidden>
           <g transform="rotate(135 32 32)">

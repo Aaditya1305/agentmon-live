@@ -420,7 +420,7 @@ async function drawFresh($: EngineInterface, e: RenderInput<'Pane'>) {
   const ctxColor = toCompact === undefined ? (isHigh(pct ?? 0) ? 'red' : 'green') : toCompact >= COMPACT_SOON ? 'red' : toCompact >= COMPACT_NEAR ? 'yellow' : 'green'
   const cache = cacheState(ins, now)
   const cacheHit = ins.tokens.mainIn > 0 ? percent(ins.tokens.mainCached, ins.tokens.mainIn) : undefined
-  const cachePay = cache === undefined ? undefined : cacheCost(ins, usage.context.tokens ?? ins.ctx.at(-1) ?? ins.lastTokens ?? 0)
+  const cachePay = cache === undefined || cache === 'cold' ? undefined : cacheCost(ins, usage.context.tokens ?? ins.ctx.at(-1) ?? ins.lastTokens ?? 0)
   const usageBox = (
     <Box flexDirection="column" borderStyle="round" borderDimColor paddingX={1} flexGrow={1}>
       {title(t.usage)}
@@ -448,7 +448,7 @@ async function drawFresh($: EngineInterface, e: RenderInput<'Pane'>) {
           {cacheHit !== undefined && <Text dimColor> · {t.cacheHit(cacheHit)}</Text>}
         </Text>
       )}
-      {cachePay && <Text dimColor>{fit('', 18)}{cache === 'cold' ? t.cacheNextCold(cachePay.write.toFixed(2)) : t.cacheNext(cachePay.read.toFixed(2), cachePay.write.toFixed(2))}</Text>}
+      {cachePay && <Text dimColor>{fit('', 18)}{t.cacheNext(cachePay.read.toFixed(2), cachePay.write.toFixed(2))}</Text>}
       {usage.cost && <Text>{fit(t.costWord, 18)}${usage.cost.usd.toFixed(2)}</Text>}
       {adv.calls > 0 && <Text>{fit('fable', 18)}{t.calls} {adv.calls}{cfg.advisorBudget > 0 ? `/${cfg.advisorBudget}` : ''} · {t.advisorTokens(kilo(adv.tokensIn ?? 0), kilo(adv.tokensOut ?? 0))}</Text>}
       {usage.rateLimits.map(r => (
