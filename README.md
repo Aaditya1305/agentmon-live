@@ -138,6 +138,17 @@ The [guide](docs/guide.md#web-view) has the rest.
 
 </details>
 
+### VS Code
+
+The pane needs the Claude Code terminal. In VS Code, the web view shows in an editor tab instead. The extension is in `vscode/` and is not on the Marketplace yet, so build it once:
+
+```sh
+cd vscode && npx @vscode/vsce package
+code --install-extension agentmon-live-*.vsix
+```
+
+Then run **AgentMon Live: Open** from the command palette. It starts the server if none runs, and needs `node` on your `PATH`. It works over Remote SSH and WSL too, where the extension and the server run on the remote side.
+
 ### Standalone
 
 <details>
