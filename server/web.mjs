@@ -248,7 +248,7 @@ function serve(port, fixture, isOpen) {
     if (req.method === 'GET') {
       if (path === '/') {
         // A VS Code webview may show this page in a tab, and so may Kiro Crew's own page while its gateway runs; no other page may.
-        const frames = req.isProxied ? ["'self'"] : fixture ? [] : ['vscode-webview:', ...(kiroHost()?.origins ?? [])]
+        const frames = req.isProxied ? ["'self'"] : fixture ? [] : ['vscode-webview:', 'vscode-file:', ...(kiroHost()?.origins ?? [])]
         return reply(res, 200, 'text/html; charset=utf-8', page, frames.length ? { 'content-security-policy': HEADERS['content-security-policy'].replace("frame-ancestors 'none'", `frame-ancestors ${frames.join(' ')}`) } : {})
       }
       if (path === '/health') return reply(res, 200, 'application/json', JSON.stringify({ name: NAME, pid: process.pid, sessions: sessions.size, stamp, isLocked, boot }))
