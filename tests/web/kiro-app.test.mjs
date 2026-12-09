@@ -54,7 +54,7 @@ test('a server asked for by a gateway may be framed by it and outlives its sessi
   let exited = false
   server.on('exit', () => (exited = true))
   assert.ok(await until(() => get(port, '/health').then(() => true, () => false)))
-  assert.match((await get(port, '/')).headers['content-security-policy'], /frame-ancestors vscode-webview: http:\/\/127\.0\.0\.1:5476;/)
+  assert.match((await get(port, '/')).headers['content-security-policy'], /frame-ancestors vscode-webview: vscode-file: http:\/\/127\.0\.0\.1:5476;/)
   await new Promise(done => setTimeout(done, 700))
   assert.equal(exited, false, 'no sessions, but the gateway runs')
   gateway.kill()
@@ -65,7 +65,7 @@ test('without a gateway only a VS Code webview may frame the page, and nothing e
   const port = 47481
   children.push(spawn(process.execPath, [join(ROOT, 'server/web.mjs'), 'serve', String(port), '--open'], { env: { ...process.env, AGENTMON_KIRO_FILE: join(dir, 'none.json'), KIROCREW_HOME: join(dir, 'none'), CODEX_HOME: join(dir, 'none') }, stdio: 'ignore' }))
   assert.ok(await until(() => get(port, '/health').then(() => true, () => false)))
-  assert.match((await get(port, '/')).headers['content-security-policy'], /frame-ancestors vscode-webview:;/)
+  assert.match((await get(port, '/')).headers['content-security-policy'], /frame-ancestors vscode-webview: vscode-file:;/)
   assert.match((await get(port, '/health')).headers['content-security-policy'], /frame-ancestors 'none'/)
 })
 
