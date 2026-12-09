@@ -1,14 +1,17 @@
 // Dev only: serves the page and posts two changing sessions, to watch live motion without running Claude Code: `node scripts/web-demo.mjs [port]`.
 import { spawn } from 'node:child_process'
-import { readFileSync } from 'node:fs'
+import { mkdtempSync, readFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
-const PORT = process.argv[2] ?? '47391'
+const PORT = process.argv[2] ?? '27393'
 const STEP_MS = 500
 const CALL_EVERY = 5
-const server = spawn(process.execPath, [join(ROOT, 'server/web.mjs'), 'serve', PORT], { stdio: 'inherit', env: { ...process.env, KIROCREW_HOME: '/nonexistent', CODEX_HOME: '/nonexistent' } })
+// Its own empty folders: the server would otherwise show this machine's ended sessions beside the made-up one.
+const STATE = mkdtempSync(join(tmpdir(), 'agentmon-shots-'))
+const server = spawn(process.execPath, [join(ROOT, 'server/web.mjs'), 'serve', PORT, '--open'], { stdio: 'inherit', env: { ...process.env, KIROCREW_HOME: '/nonexistent', CODEX_HOME: '/nonexistent', AGENTMON_HISTORY: join(STATE, 'history'), AGENTMON_SPOOL: join(STATE, 'spool') } })
 process.on('SIGINT', () => {
   server.kill()
   process.exit(0)

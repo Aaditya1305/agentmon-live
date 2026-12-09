@@ -6,10 +6,10 @@ import { fileURLToPath } from 'node:url'
 
 import { AGENT_ROWS, elapsedOf, endOf, groupLines, linesOf, medianOf, pipsOf, shownItems, sortLines, totalsOf } from '../../web/src/agents.ts'
 import { alertOf, keepEvents, keptEvents, kindOf, nextEvents, splitEvents } from '../../web/src/events.ts'
-import { agentNames, attentionTone, pathIn, blockedOf, callTime, chipsWith, kilo, countWord, editsSinceGreen, lastGreenAt, MAIN_KEY, nextRow, traceResult, whoKey, SECTION_KEYS, parseIds, pushPoint, resultOf, sessionNames, stateOf, tailOf, titleFor, toolGroup, whoOf } from '../../web/src/format.ts'
+import { agentNames, attentionTone, compactTone, pathIn, blockedOf, callTime, chipsWith, kilo, countWord, editsSinceGreen, lastGreenAt, MAIN_KEY, nextRow, traceResult, whoKey, SECTION_KEYS, parseIds, pushPoint, resultOf, sessionNames, stateOf, tailOf, titleFor, toolGroup, whoOf } from '../../web/src/format.ts'
 import { fileGroups } from '../../web/src/files.ts'
 import { chipCounts, foldAgents, logRows, matchesChip, sameRow, stripOf } from '../../web/src/logrows.ts'
-import { currentOf, sessionOfSlot, silentIds, withLive, withoutSessions, withSnapshot } from '../../web/src/sessions.ts'
+import { currentOf, quietIds, sessionOfSlot, silentIds, staysAway, withLive, withoutSessions, withSnapshot } from '../../web/src/sessions.ts'
 import { bandTone, fill, GUIDE, isAheadOfPace, paceOf, referenceOf, reversedLevel, typicalOf } from '../../web/src/kpi.ts'
 import { cardOf } from '../../web/src/card.ts'
 import { labelsOf, lastKnown, PAGE_EN, pageOf } from '../../web/src/labels.ts'
@@ -344,6 +344,10 @@ test('positions stay on the track', () => {
   assert.equal(xOf(1, 1, 1), 0)
 })
 
+test('the context gauge warns at the auto-compact levels the pane uses', () => {
+  assert.deepEqual([74, 75, 89, 90].map(compactTone), ['good', 'warn', 'warn', 'bad'])
+})
+
 test('history skips repeats and keeps to its cap', () => {
   assert.deepEqual(pushPoint([1, 2], 2, 3), [1, 2])
   assert.deepEqual(pushPoint([1, 2, 3], 4, 3), [2, 3, 4])
@@ -648,7 +652,7 @@ test('an event kind comes from its key, and an unknown key is other', () => {
 })
 
 test('every event key prefix the hooks make has its filter kind; Other only for the ones meant there', () => {
-  const OTHER = ['base', 'churn', 'docs', 'habit', 'model', 'pace', 'peak', 'reread', 'secret', 'sink', 'size', 'switches']
+  const OTHER = ['base', 'churn', 'docs', 'habit', 'model', 'pace', 'peak', 'reread', 'secret', 'sink', 'size', 'spend', 'switches']
   const hooks = readdirSync(join(ROOT, 'hooks')).filter(f => f.endsWith('.ts')).map(f => readFileSync(join(ROOT, 'hooks', f), 'utf8')).join('\n')
   const prefixes = new Set([...hooks.matchAll(/key: (?:`(\w+):|'(\w+)', score)/g)].map(m => m[1] ?? m[2]))
   assert.ok(prefixes.has('check') && prefixes.has('mcp'), 'the key search found nothing; did the hooks change shape?')
@@ -693,6 +697,17 @@ test('a path reads as inside the project, a worktree as the project itself', () 
 test('a session is silent only past the idle heartbeat and its margin', () => {
   const at = new Map([['fresh', 100_000], ['heartbeat', 70_000], ['edge', 55_000], ['gone', 54_999]])
   assert.deepEqual([...silentIds(at, 100_000)], ['gone'])
+})
+
+test('idle and silent sessions can be cleared, never the one on screen, and stay away until they work again', () => {
+  const snap = (turnLive) => ({ v: 1, main: { turnLive }, active: [], agents: [] })
+  const sessions = new Map([['shown', snap(false)], ['idle', snap(false)], ['busy', snap(true)], ['gone', snap(true)]])
+  assert.deepEqual(quietIds(sessions, new Set(['gone']), 'shown'), ['idle', 'gone'])
+  assert.equal(staysAway(snap(false), 0, true), true)
+  assert.equal(staysAway(snap(true), 0, true), false)
+  // Put away while silent, a session is back with its first report, idle or not.
+  assert.equal(staysAway(snap(false), 0, false), false)
+  assert.equal(staysAway(snap(true), 45_001, false), true)
 })
 
 test('the session on screen stays when another starts; leaving it resets what belonged to it', () => {

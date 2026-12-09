@@ -59,7 +59,7 @@ test('toSnapshot maps a session to the contract the page reads', () => {
     now: 1000,
     main: { model: 'm', effort: 'high' },
     usage: { startedAt: 5, context: { window: 100, tokens: 19, percent: 19 }, cost: { usd: 2 }, rateLimits: [{ kind: 'seven_day', percentUsed: 77 }, { kind: 'five_hour', percentUsed: 5, resetsAt: '2026-11-06T00:00:00Z' }, { kind: 'other', percentUsed: 1, resetsAt: 'soon' }] },
-    ins: shapeInsights({ turns: 3, turn: { startedAt: 900, wallMs: 0, buckets: { model: 40 }, steps: 1, mode: 'shell', since: 950 } }),
+    ins: shapeInsights({ turns: 3, compactAt: 20, cacheAt: 400, cacheTtl: '5m', rewriteRate: 0.5, readRate: 0.1, cacheRead: 30, cacheTotal: 40, turn: { isCold: true, startedAt: 900, wallMs: 0, buckets: { model: 40 }, steps: 1, mode: 'shell', since: 950 } }),
     turnRing: [{ startedAt: 1, wallMs: 9, buckets: { model: 9 } }],
     doing: [{ id: 'a', who: 'main', tool: 'Bash', what: 'rm x', label: 'Remove the old file', startedAt: 990, isAsking: true }],
     calls: [],
@@ -82,10 +82,10 @@ test('toSnapshot maps a session to the contract the page reads', () => {
   })
   expect(snap.testReview?.files[0]).toMatchObject({ changed: 1, lines: [{ before: 'toBe(2)', after: 'toBe(3)' }] })
   expect(snap.v).toBe(1)
-  expect(snap.usage).toEqual({ ctxPct: 19, ctxTokens: 19, ctxWindow: 100, rate: [{ kind: 'seven_day', pct: 77 }, { kind: 'five_hour', pct: 5, resetsAt: Date.parse('2026-11-06T00:00:00Z') }, { kind: 'other', pct: 1 }], usd: 2 })
+  expect(snap.usage).toEqual({ ctxPct: 19, ctxTokens: 19, ctxWindow: 100, compactPct: 95, cache: { ttl: '5m', expiresAt: 300_400, readUsd: 1.9, writeUsd: 9.5 }, rate: [{ kind: 'seven_day', pct: 77 }, { kind: 'five_hour', pct: 5, resetsAt: Date.parse('2026-11-06T00:00:00Z') }, { kind: 'other', pct: 1 }], usd: 2 })
   expect(snap.turnCount).toBe(3)
   // The finished turn, then the one under way with the time not yet booked.
-  expect(snap.turns).toEqual([{ startedAt: 1, wallMs: 9, buckets: { model: 9 } }, { startedAt: 900, wallMs: 100, buckets: { model: 40, shell: 50 }, isLive: true }])
+  expect(snap.turns).toEqual([{ startedAt: 1, wallMs: 9, buckets: { model: 9 } }, { startedAt: 900, wallMs: 100, buckets: { model: 40, shell: 50 }, isLive: true, cachePct: 75, isCold: true }])
   // What needs the person comes first, then the insights.
   // An approval shows the label and the command it stands for: the person approves the command, not its description.
   expect(snap.focus[0]?.text).toBe('Bash Remove the old file · rm x')
@@ -350,6 +350,9 @@ test('pushTurn keeps each finished turn once, the last 50', () => {
   for (let i = 2; i < 60; i += 1) ring = pushTurn(ring, turn(i))
   expect(ring.length).toBe(50)
   expect(ring[0]!.startedAt).toBe(10)
+  // A turn's cache share and its cold start go to the page; a turn without them sends neither.
+  expect(pushTurn([], { ...turn(1), cachePct: 12, isCold: true })).toEqual([{ startedAt: 1, wallMs: 1, buckets: {}, cachePct: 12, isCold: true }])
+  expect(pushTurn([], turn(1))).toEqual([{ startedAt: 1, wallMs: 1, buckets: {} }])
 })
 
 test('a session starts the server and posts JSON to it, once while nothing changes', async ($, on) => {

@@ -5,7 +5,7 @@ import { expect, mock, test } from 'claude-code/testing'
 import { ago, findCheck, hidesExit, outcomeOf, resetTime, smoothBar, spinner } from '../hooks/format'
 import { brief, fit, gitCommand, kilo, modelName, testsOf } from '../hooks/format'
 import { rank, trimAgents } from '../hooks/state'
-import { withOptions } from './options-helper'
+import { entries, withOptions } from './options-helper'
 
 // The kit declares the hook-adding `on` without exporting its type.
 type On = Parameters<TestBody>[1]
@@ -276,6 +276,22 @@ test('mcp calls get a row and their own detail tab', async ($, on) => {
   await ui.unmount()
 })
 
+test('a busy shell does not empty the mcp tab', async ($, on) => {
+  const clock = mock.clock(on)
+  engine(on)
+  on('tool.call', () => ({ result: {} }))
+
+  await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
+  await $.tool.call({ tool: 'mcp__sentry__search_issues', query: 'crash' } as never)
+  for (let i = 0; i < 70; i++) await $.tool.call({ tool: 'Bash', command: `echo ${i}` })
+
+  await clock.settle()
+  const ui = await $.ui.mount(PANE)
+  await ui.press({ key: 'view:mcp' })
+  expect(await ui.find({ type: 'Text', text: /^sentry search_issues crash$/ })).toBeTruthy()
+  await ui.unmount()
+})
+
 test('a resumed agent runs again', async ($, on) => {
   engine(on)
   on('clock.now', () => ({ value: 0 }))
@@ -378,14 +394,17 @@ test('an approval asked the moment the call starts still shows: the call does no
   let asking = false
   on('tool.check', () => ({ decision: asking ? 'ask' : 'allow' }))
   // As the engine does: the check runs inside the call, before anything else has had time to settle.
+  const seen = entries()
   on('tool.call', async () => {
     asking = true
     await $.tool.check({ tool: 'Bash', input: { command: 'git push' }, tool_use_id: 'u1' })
+    seen.enter()
     await clock.sleep(1000)
     return { result: {} }
   })
   await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
   const call = $.tool.call({ tool: 'Bash', command: 'git push', tool_use_id: 'u1' })
+  await seen.reached(1)
   await clock.settle()
   const ui = await $.ui.mount(PANE)
   expect(await ui.find({ type: 'Text', text: /^ APPROVAL  Bash git push/ })).toBeTruthy()
@@ -497,13 +516,16 @@ test('a call waiting for approval needs attention until it runs', async ($, on) 
   // Only the check this test raises asks; a test has no person to answer a dialog.
   let asking = false
   on('tool.check', () => ({ decision: asking ? 'ask' : 'allow' }))
+  const seen = entries()
   on('tool.call', async () => {
+    seen.enter()
     await clock.sleep(1000)
     return { result: {} }
   })
 
   await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
   const call = $.tool.call({ tool: 'Bash', command: 'git push', tool_use_id: 'u1' })
+  await seen.reached(1)
   await clock.settle()
   asking = true
   await $.tool.check({ tool: 'Bash', input: { command: 'git push' }, tool_use_id: 'u1' })
@@ -537,7 +559,7 @@ test('the engine\'s agent status wins over the card', async ($, on) => {
   engine(on)
   on('clock.now', () => ({ value: 0 }))
   on('agent.spawn', () => ({ model: 'claude-haiku-5-5', agentId: 'a1' }))
-  on('agent.list', () => ({ value: [{ id: 'a1', description: 'Mod lesen', type: 'Explore', status: 'waiting' }] }))
+  on('agent.list', () => ({ value: [{ id: 'a1', description: 'Mod lesen', type: 'Explore', status: 'waiting' }] as never }))
 
   await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
   await $.agent.spawn({ ...SPAWN, tool_use_id: 't1' })
@@ -645,13 +667,16 @@ test('a call shows in its tab while it runs', async ($, on) => {
   withOptions(on, { layout: 'classic' })
   const clock = mock.clock(on)
   engine(on)
+  const seen = entries()
   on('tool.call', async () => {
+    seen.enter()
     await clock.sleep(3000)
     return { result: {} }
   })
 
   await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
   const call = $.tool.call({ tool: 'Bash', command: 'git push' })
+  await seen.reached(1)
   await clock.settle()
   const ui = await $.ui.mount(PANE)
   expect(await ui.find({ type: 'Text', text: /^[⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏] git push$/ })).toBeTruthy()
@@ -909,15 +934,20 @@ test('a reload settles calls, checks and subagents nobody will report back', asy
   mock.clock(on)
   engine(on)
   on('agent.spawn', () => ({ model: 'claude-haiku-5-5', agentId: 'a1' }))
-  let listed: AgentInfo[] = [{ id: 'a1', description: 'Mod lesen', type: 'Explore', status: 'running' }]
+  let listed: AgentInfo[] = [{ id: 'a1', description: 'Mod lesen', type: 'Explore', status: 'running' }] as never
   on('agent.list', () => ({ value: listed }))
   // The call never reports back: the module reloads while it runs.
-  on('tool.call', () => new Promise(() => {}))
+  const seen = entries()
+  on('tool.call', () => {
+    seen.enter()
+    return new Promise(() => {})
+  })
 
   await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
   await $.agent.spawn({ ...SPAWN, tool_use_id: 't1' })
   // Abandoned on purpose: the kit rejects it once the test is over.
   $.tool.call({ tool: 'Bash', command: 'npm test', tool_use_id: 'u1' }).catch(() => {})
+  await seen.reached(1)
   listed = []
   await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
 
@@ -1368,8 +1398,10 @@ test('the i hotkey skips an approval row to the first item with a prompt', async
   engine(on)
   let asking = false
   on('tool.check', () => ({ decision: asking ? 'ask' : 'allow' }))
+  const seen = entries()
   on('tool.call', async (_, e) => {
     const isPush = e.tool === 'Bash' && e.command === 'git push'
+    if (isPush) seen.enter()
     if (isPush) await clock.sleep(1000)
     return isPush ? { result: {} } : { result: {}, text: 'src/a.ts: 3 problems', isError: true }
   })
@@ -1377,12 +1409,14 @@ test('the i hotkey skips an approval row to the first item with a prompt', async
   await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
   await $.tool.call({ tool: 'Bash', command: 'npm run lint' })
   const call = $.tool.call({ tool: 'Bash', command: 'git push', tool_use_id: 'u1' })
+  await seen.reached(1)
   await clock.settle()
   asking = true
   await $.tool.check({ tool: 'Bash', input: { command: 'git push' }, tool_use_id: 'u1' })
 
   const ui = await $.ui.mount(PANE)
-  expect(await ui.find({ type: 'Text', text: /^ APPROVAL  Bash git push/ })).toBeTruthy()
+  // This row was once missing on a slow runner: say what the pane drew in its place.
+  if (!(await ui.find({ type: 'Text', text: /^ APPROVAL  Bash git push/ }))) throw new Error(`no approval row in ${JSON.stringify((await ui.findAll({ type: 'Text', text: /./ })).map(x => x.text))}`)
   expect((await ui.find({ type: 'Button', key: 'investigate:1' }))?.props.hotkey).toBe('i')
   await ui.unmount()
   await clock.advance(1000)
@@ -1562,13 +1596,16 @@ test('calm: with nothing in Focus, i still reaches the slowest call', async ($, 
     filled.push(e.text)
     return { isFilled: true }
   })
+  const seen = entries()
   on('tool.call', async () => {
+    seen.enter()
     await clock.sleep(6000)
     return { result: {} }
   })
 
   await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
   const call = $.tool.call({ tool: 'Read', file_path: '/x' })
+  await seen.reached(1)
   await clock.advance(6000)
   await call
   const ui = await $.ui.mount(PANE)
@@ -1661,11 +1698,16 @@ test('a shell call shows its description, and the raw command with details', asy
   mock.clock(on)
   engine(on)
   // The call never reports back, so it stays under Running now.
-  on('tool.call', () => new Promise(() => {}))
+  const seen = entries()
+  on('tool.call', () => {
+    seen.enter()
+    return new Promise(() => {})
+  })
 
   await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
   // Abandoned on purpose: the kit rejects it once the test is over.
   $.tool.call({ tool: 'PowerShell', command: 'Get-PhysicalDisk | Select-Object DeviceId', description: 'List the physical disks', tool_use_id: 'u1' } as never).catch(() => {})
+  await seen.reached(1)
 
   const ui = await $.ui.mount(PANE)
   expect(await ui.find({ type: 'Text', text: /List the physical disks/ })).toBeTruthy()
@@ -1681,7 +1723,9 @@ test('an approval with a label shows the command too, within the room one text h
   // Only the check this test raises asks; a test has no person to answer a dialog.
   let asking = false
   on('tool.check', () => ({ decision: asking ? 'ask' : 'allow' }))
+  const seen = entries()
   on('tool.call', async () => {
+    seen.enter()
     await clock.sleep(1000)
     return { result: {} }
   })
@@ -1689,6 +1733,7 @@ test('an approval with a label shows the command too, within the room one text h
   await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
   const input = { command: `rm -rf ${'build/output/'.repeat(8)}`, description: `Remove ${'the old build output '.repeat(6)}` }
   const call = $.tool.call({ tool: 'Bash', ...input, tool_use_id: 'u1' })
+  await seen.reached(1)
   await clock.settle()
   asking = true
   await $.tool.check({ tool: 'Bash', input, tool_use_id: 'u1' })

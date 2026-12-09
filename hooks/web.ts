@@ -5,7 +5,7 @@ import type { Active, Call, Card, Check, Files, Insights, Learned, LogLine, Main
 import { debug } from './debuglog'
 import type { Strings } from './i18n'
 import type { Insight } from './insights'
-import { bucketName, focusList, liveBuckets, needsYou } from './insights'
+import { bucketName, cacheCost, compactPct, focusList, liveBuckets, needsYou, TTL_MS } from './insights'
 import { learnedItems } from './learn'
 import { droppedLines } from './testreview'
 import { cfg, INIT, liveStatus, liveTurn, PANE, shapeInsights } from './state'
@@ -96,8 +96,9 @@ const STEPS_SENT = 50
 export function toSnapshot(p: SnapshotParts): WebSnapshot {
   const { ins, t } = p
   const span = turnSpan(ins)
+  const pay = cacheCost(ins, p.usage.context.tokens ?? ins.ctx.at(-1) ?? ins.lastTokens ?? 0)
   const rows = span ? stepRows({ trace: p.trace, steps: p.steps, active: p.doing }, span) : []
-  const live: WebTurn[] = ins.turn ? [{ startedAt: ins.turn.startedAt, wallMs: p.now - ins.turn.startedAt, buckets: liveBuckets(ins.turn, p.now), isLive: true, ...(ins.turn.prompt === undefined ? {} : { prompt: ins.turn.prompt }) }] : []
+  const live: WebTurn[] = ins.turn ? [{ startedAt: ins.turn.startedAt, wallMs: p.now - ins.turn.startedAt, buckets: liveBuckets(ins.turn, p.now), isLive: true, ...(ins.turn.prompt === undefined ? {} : { prompt: ins.turn.prompt }), ...(ins.cacheTotal > 0 ? { cachePct: Math.round((ins.cacheRead / ins.cacheTotal) * 100) } : {}), ...(ins.turn.isCold ? { isCold: true } : {}) }] : []
   const scored = (p.notes ?? []).filter(n => n.kind === 'done' && n.score !== undefined)
   // A turn's score is its last gate result: one sent back is judged again when it stops.
   const turns = [...p.turnRing, ...live].map((x, i, all) => {
@@ -123,6 +124,8 @@ export function toSnapshot(p: SnapshotParts): WebSnapshot {
       ctxPct: p.usage.context.percent,
       ctxTokens: p.usage.context.tokens,
       ctxWindow: p.usage.context.window,
+      compactPct: compactPct(p.usage.context.tokens, ins.compactAt),
+      cache: ins.cacheAt === undefined || ins.cacheTtl === undefined ? undefined : { ttl: ins.cacheTtl, expiresAt: ins.cacheAt + TTL_MS[ins.cacheTtl], ...(pay ? { readUsd: Math.round(pay.read * 100) / 100, writeUsd: Math.round(pay.write * 100) / 100 } : {}) },
       rate: p.usage.rateLimits.map(r => ({ kind: r.kind, pct: r.percentUsed, resetsAt: resetMs(r.resetsAt) })),
       usd: p.usage.cost?.usd ?? 0,
     },
@@ -157,7 +160,7 @@ export function toSnapshot(p: SnapshotParts): WebSnapshot {
 
 export function pushTurn(ring: WebTurn[], last: TurnTime | undefined): WebTurn[] {
   if (!last || ring.at(-1)?.startedAt === last.startedAt) return ring
-  return [...ring, { startedAt: last.startedAt, wallMs: last.wallMs, buckets: last.buckets, ...(last.prompt === undefined ? {} : { prompt: last.prompt }), ...(last.answer === undefined ? {} : { answer: last.answer }) }].slice(-KEEP_TURNS)
+  return [...ring, { startedAt: last.startedAt, wallMs: last.wallMs, buckets: last.buckets, ...(last.prompt === undefined ? {} : { prompt: last.prompt }), ...(last.answer === undefined ? {} : { answer: last.answer }), ...(last.cachePct === undefined ? {} : { cachePct: last.cachePct }), ...(last.isCold ? { isCold: true } : {}) }].slice(-KEEP_TURNS)
 }
 
 // shortcut: the turn ring restarts on a module reload, keep it in the store when people ask for history across reloads.
@@ -275,7 +278,7 @@ async function publish($: EngineInterface): Promise<number> {
   const cards = list.map(a => ({ ...a, status: statusOf.get(a.id) ?? a.status }))
   const c = usage.context
   const learnedFocus = learnedItems(learnt, { percent: c.percent, window: c.window, model: m.model, effort: m.effort, calls: ins.turnCalls })
-  const focus = focusList({ ins, doing, agents: cards, percent: c.percent, window: c.window, tokens: c.tokens, now, learned: learnedFocus, base: cfg.base, edited: touched.edited, testReview: reviewed, leaks: cfg.leaks })
+  const focus = focusList({ ins, doing, agents: cards, percent: c.percent, window: c.window, tokens: c.tokens, usd: usage.cost?.usd, now, learned: learnedFocus, base: cfg.base, edited: touched.edited, testReview: reviewed, leaks: cfg.leaks })
   const snapshot = toSnapshot({
     session: { id, cwd, branch },
     now,

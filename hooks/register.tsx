@@ -1,7 +1,7 @@
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register, RenderInput } from 'claude-code'
 
-import type { Actor, Card, Check, CheckKind, Files, LogLine, Task, TurnTime } from '../types'
+import type { Actor, Card, Check, CheckKind, Files, Insights, LogLine, Task, TurnTime } from '../types'
 import { addNote } from './advisor'
 import { isDoc, parseTestRules, testCfg } from './gate'
 import { book, newClock, snapshot } from './clock'
@@ -16,14 +16,14 @@ import { category, clean, labelOf, tallies } from './label'
 import { errSig } from './learn'
 import { benchCommand, isMemoryPath, learnCommand, memoryCommand, newPrompt, noteCall, noteCompact, noteGaps, queueMemoryCheck, saveTurn, startLearning } from './learning'
 import { notify } from './notify'
-import { brief, describe, failLine, findChecks, hidesExit, mask, outcomeOf, shortPath, testCounts, testScope, testsOf, took } from './format'
+import { brief, describe, failLine, findChecks, hidesExit, kilo, mask, outcomeOf, shortPath, testCounts, testScope, testsOf, took } from './format'
 import { LANGUAGES } from './i18n'
 import type { Category } from './i18n'
-import { areaOf, bump, CACHE_TTL_MS, estTokens, isCorrection, isNewTask, fileOf, pathOf, pushDuration } from './insights'
+import { areaOf, bump, cacheLeftMs, cacheSeen, COLD_MIN_TOKENS, dur, estTokens, EXPIRING_SHARE, isCorrection, isNewTask, fileOf, pathOf, pushDuration, TTL_MS } from './insights'
 import { configureSize, forgetSizes, noteSizeBefore, parseExceptions, recordSize, relPath, watched } from './sizeguard'
 import { drawBand, drawPane } from './render'
 import { KEEP_TRACE, keepSteps } from './steps'
-import { cfg, EMPTY_INSIGHTS, INIT, isLive, listening, liveTurn, reconcile, PANE, shapeInsights, stillRunning, trimAgents, VIEWS } from './state'
+import { cfg, EMPTY_INSIGHTS, INIT, isLive, listening, liveTurn, reconcile, PANE, shapeInsights, stillRunning, trimAgents, trimCalls, VIEWS } from './state'
 import { applyOptions, loadLeaks, loadOptions } from './options'
 import { forgetTurns, openBrowser, setPane, startWeb, stopWeb } from './web'
 import type { View } from '../types'
@@ -205,6 +205,16 @@ async function trackTasks($: EngineInterface, call: { tool: string }, result: un
 }
 
 let clk = newClock(0, false)
+// The main context before a compaction, until the next request says what it freed.
+let beforeCompact: number | undefined
+
+// The cache's lifetime after a main-loop request, and what writing the whole context again would cost per token at it.
+function cacheNow(v: Insights, u: Parameters<typeof cacheSeen>[1], at: number, total: number, model: string): Partial<Insights> {
+  const seen = cacheSeen(v, u, at)
+  const usd = seen.cacheTtl === undefined || total === 0 ? undefined : priceUsd(model, { cache_creation_input_tokens: total, ephemeral_1h_input_tokens: seen.cacheTtl === '1h' ? total : 0 })
+  const readUsd = total === 0 ? undefined : priceUsd(model, { cache_read_input_tokens: total })
+  return { ...seen, rewriteRate: usd === undefined ? undefined : usd / total, readRate: readUsd === undefined ? undefined : readUsd / total }
+}
 liveTurn.read = () => (clk.inTurn ? snapshot(clk) : undefined)
 
 
@@ -223,9 +233,34 @@ function paneName($: EngineInterface, e: RenderInput<'Pane'>) {
   return <Text>AgentMon Live</Text>
 }
 
-// Redraw when the prompt cache of a session last active at `at` expires: an idle pane draws nothing on its own.
-async function watchCache($: EngineInterface, at: number) {
-  $.clock.after(Math.max(0, at + CACHE_TTL_MS - (await $.clock.now())), async () => $.ui.invalidate('ui.render'))
+// Redraw when the prompt cache starts to expire and when it has: an idle pane draws nothing on its own.
+async function watchCache($: EngineInterface, v: Pick<Insights, 'cacheAt' | 'cacheTtl'>) {
+  const left = cacheLeftMs(v, await $.clock.now())
+  if (left === undefined || v.cacheTtl === undefined) return
+  $.clock.after(left, async () => $.ui.invalidate('ui.render'))
+  const untilExpiring = left - TTL_MS[v.cacheTtl] * EXPIRING_SHARE
+  const { cacheAt } = v
+  if (untilExpiring > 0) $.clock.after(untilExpiring, async () => {
+    $.ui.invalidate('ui.render')
+    await warnExpiring($, cacheAt).catch(() => undefined)
+  })
+}
+
+// The cache lifetime the last warning was about: each one warns once.
+let warnedAt: number | undefined
+
+// Opt-in: a large idle session says so before its prompt cache expires, while a prompt or /compact still saves the rewrite.
+async function warnExpiring($: EngineInterface, cacheAt: number | undefined) {
+  if (!cfg.cacheAlert || clk.inTurn || cacheAt === warnedAt) return
+  const v = await read($, insights)
+  const size = v.ctx.at(-1) ?? v.lastTokens ?? 0
+  const left = cacheLeftMs(v, await $.clock.now())
+  // A request since then renewed the cache: its own timer warns.
+  if (v.cacheAt !== cacheAt || !left || size < COLD_MIN_TOKENS) return
+  warnedAt = cacheAt
+  const text = cfg.t.cacheExpiring(dur(left), kilo(size), v.rewriteRate === undefined ? undefined : (size * v.rewriteRate).toFixed(2))
+  $.ui.toast(text)
+  await notify($, text)
 }
 
 // The main turn ended: its time joins the session's, and the window is broken down once, locally.
@@ -244,15 +279,16 @@ async function finishTurn($: EngineInterface, durationMs: number, isContinued: b
     for (const [k, ms] of Object.entries(done.buckets)) session[k] = (session[k] ?? 0) + ms
     const here = Object.keys(v.turnAreas)
     const past = v.pastAreas ?? []
-    const last = isNewTask(here, past, done.ctxStart) ? { ...done, isNewTask: true } : done
+    const cache = v.cacheTotal > 0 ? { cachePct: Math.round((v.cacheRead / v.cacheTotal) * 100) } : {}
+    const last = { ...done, ...cache, ...(isNewTask(here, past, done.ctxStart) ? { isNewTask: true } : {}) }
     const pastAreas = [...new Set([...past, ...here])].slice(-KEEP_AREAS)
     return { ...v, turn: undefined, last, session, sessionWall: v.sessionWall + done.wallMs, turns: v.turns + (isContinued ? 0 : 1), lastActive: endedAt, pastAreas }
   })
   // Kept in the store too: a resumed session starts a new process, and the transcript's time is rewritten on resume.
   // shortcut: one key per session, never pruned; prune by age if the store grows.
   const tokens = ended.ctx.at(-1)
-  void $.session.id().then(id => $.store.set(`active:${id}`, { at: endedAt, tokens })).catch(() => undefined)
-  await watchCache($, endedAt)
+  void $.session.id().then(id => $.store.set(`active:${id}`, { at: endedAt, tokens, cacheAt: ended.cacheAt, cacheTtl: ended.cacheTtl, rewriteRate: ended.rewriteRate, readRate: ended.readRate })).catch(() => undefined)
+  await watchCache($, ended)
   $.clock.after(0, async () => {
     const u = await $.session.usage({ breakdown: 'summary' }).catch(() => undefined)
     const b = u?.context.breakdown
@@ -264,7 +300,7 @@ async function finishTurn($: EngineInterface, durationMs: number, isContinued: b
         .map(c => ({ name: c.name, tokens: c.tokens }))
       const mcpTokens = b.mcpTools.filter(m => m.isLoaded).reduce((n, m) => n + m.tokens, 0)
       const memoryTokens = b.memoryFiles.reduce((n, m) => n + m.tokens, 0)
-      await update($, insights, v => ({ ...v, breakdown, mcpTokens, memoryTokens }))
+      await update($, insights, v => ({ ...v, breakdown, mcpTokens, memoryTokens, compactAt: b.isAutoCompactEnabled ? b.autoCompactThreshold : undefined }))
     }
     // The turn is learned from even when the engine gives no usage: the tallies and gaps are the session's own.
     const m = await read($, main)
@@ -392,11 +428,13 @@ export const register: Register = on => {
       void startWeb($, cwd).catch(() => undefined)
       // Learning is extra: an engine without a store or session id leaves the rest working.
       await startLearning($, cwd).catch(() => undefined)
-      const kept = (await $.session.id().then(id => $.store.get(`active:${id}`)).catch(() => undefined)) as { at?: unknown; tokens?: unknown } | undefined
+      const kept = (await $.session.id().then(id => $.store.get(`active:${id}`)).catch(() => undefined)) as { at?: unknown; tokens?: unknown; cacheAt?: unknown; cacheTtl?: unknown; rewriteRate?: unknown; readRate?: unknown } | undefined
       if (typeof kept?.at !== 'number') return
       const at = kept.at
-      const v = await update($, insights, v => (v.lastActive === undefined ? { ...v, lastActive: at, lastTokens: typeof kept.tokens === 'number' ? kept.tokens : undefined } : v))
-      await watchCache($, v.lastActive ?? at)
+      // A value an older version stored names no lifetime: the cache's state stays unknown until the first request.
+      const cache: Partial<Insights> = typeof kept.cacheAt === 'number' && (kept.cacheTtl === '5m' || kept.cacheTtl === '1h') ? { cacheAt: kept.cacheAt, cacheTtl: kept.cacheTtl, rewriteRate: typeof kept.rewriteRate === 'number' ? kept.rewriteRate : undefined, readRate: typeof kept.readRate === 'number' ? kept.readRate : undefined } : {}
+      const v = await update($, insights, v => (v.lastActive === undefined ? { ...v, lastActive: at, lastTokens: typeof kept.tokens === 'number' ? kept.tokens : undefined, ...cache } : v))
+      await watchCache($, v)
     })
 
     return next(e)
@@ -546,6 +584,7 @@ export const register: Register = on => {
       }
       turn.prompt = mask(e.text)
       turn.startedAt = await $.clock.now()
+      const isCold = cacheLeftMs(await read($, insights), turn.startedAt) === 0
       resetTurn(turn, await read($, checks))
       noteWorkAtStart($, turn)
       blockAt = undefined
@@ -557,6 +596,7 @@ export const register: Register = on => {
       void debug($, 'turn.start', { prompt_chars: e.text.length, isFix })
       clk = newClock(turnAt, true)
       clk.prompt = turn.prompt.slice(0, TURN_PROMPT)
+      clk.isCold = isCold
       await Promise.all([
         update($, stats, s => ({ ...s, streak: 0 })),
         update($, main, v => ({ ...v, turnAt, turnLive: true })),
@@ -624,12 +664,23 @@ export const register: Register = on => {
       clk.ctxStart ??= total
       clk.ctxEnd = total
     }
+    // The first request with a reading after a compaction says what it freed; a null or zero reading says nothing.
+    if (isMain && total > 0 && beforeCompact !== undefined) {
+      const freed = Math.max(0, beforeCompact - total)
+      beforeCompact = undefined
+      $.clock.after(0, async () => {
+        await update($, insights, v => ({ ...v, reclaimed: freed }))
+        await addLog($, { who: t.mainSession, what: t.reclaimed(kilo(freed)), result: '' })
+      })
+    }
+    const model = e.model
     // Off the stream's path: the next tool call need not wait for the bookkeeping.
     if (u) $.clock.after(0, () => update($, insights, v => ({
       ...v,
       ...(isMain
         ? {
             ctx: [...v.ctx, total].slice(-80),
+            ...cacheNow(v, u, stepAt, total, model),
             cacheRead: v.cacheRead + u.cache_read_input_tokens,
             cacheTotal: v.cacheTotal + total,
             tokens: { ...v.tokens, mainIn: v.tokens.mainIn + total, mainOut: v.tokens.mainOut + u.output_tokens, mainCached: v.tokens.mainCached + u.cache_read_input_tokens },
@@ -702,7 +753,7 @@ export const register: Register = on => {
       update($, tools, c => tallies(e.tool, cat).reduce((o, k) => bump(o, k), c)),
       update($, stats, v => ({ ...v, calls: (v.calls ?? 0) + 1 })),
       id !== undefined && update($, agents, all => all.map(a => (a.id === id ? { ...a, tools: a.tools + 1, others: (a.others ?? 0) + (cat === 'read' || cat === 'search' ? 0 : 1), files: agentFiles, lastAt: startedAt } : a))),
-      tab && update($, calls, all => [...all, { id: callId, at: startedAt, who, view: tab, what, ...label, result: 'running', ...(id === undefined ? {} : { agentId: id }) }].slice(-60)),
+      tab && update($, calls, all => trimCalls([...all, { id: callId, at: startedAt, who, view: tab, what, ...label, result: 'running', ...(id === undefined ? {} : { agentId: id }) }])),
       update($, trace, all => [...all, { id: callId, at: startedAt, who, tool: e.tool, what: what.slice(0, TRACE_TEXT), ...label, ...(isMemoryPath(pathOf(e) ?? '') ? { isMemory: true } : {}), ...(id === undefined ? {} : { agentId: id }), ...(to === undefined ? {} : { to }) }].slice(-KEEP_TRACE)),
       found.length > 0 &&
         update($, checks, all => [
@@ -909,8 +960,9 @@ export const register: Register = on => {
     if (r.skip === undefined) noteCompact(before?.context.tokens)
     void debug($, 'compact', { trigger: e.trigger, agent: e.agentId !== undefined, tokensBefore: before?.context.tokens, skipped: r.skip !== undefined })
     if (r.skip === undefined && e.trigger !== 'precompute' && e.agentId === undefined) {
-      // What was read is out of the context now: a read after this is no re-read.
-      await update($, insights, v => ({ ...v, reads: {} }))
+      beforeCompact = before?.context.tokens
+      // What was read is out of the context now: a read after this is no re-read. The cached prefix went with it.
+      await update($, insights, v => ({ ...v, reads: {}, cacheAt: undefined }))
       await update($, stats, s => ({ ...s, compactions: s.compactions + 1 }))
       await addLog($, { who: t.mainSession, what: t.compacted(e.trigger), result: '' })
     }

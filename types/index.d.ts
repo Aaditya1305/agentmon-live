@@ -52,6 +52,9 @@ export type TurnTime = {
   since?: number
   // Doc files the main loop read in a turn that changed code and was not a refactor.
   docs?: string[]
+  // The share of the turn's input the prompt cache served, in percent, and whether the turn began after the cache had expired.
+  cachePct?: number
+  isCold?: boolean
   // The turn worked only in areas the session had not touched before, in an already large context.
   isNewTask?: boolean
 }
@@ -173,6 +176,17 @@ export type Insights = {
   lastActive?: number
   // The context size kept with it: a resumed process knows none until its first response.
   lastTokens?: number
+  // The main loop's last request that read or wrote the prompt cache: when it was sent, and how long the API keeps what it wrote.
+  cacheAt?: number
+  cacheTtl?: '5m' | '1h'
+  // Dollars per token to write the context again at that lifetime on that request's model; absent for a model the price table lacks.
+  rewriteRate?: number
+  // Dollars per token to read the context from the cache on that model.
+  readRate?: number
+  // The token count auto-compaction runs at, as the last turn's end read it; absent when it is off or not known yet.
+  compactAt?: number
+  // What the last compaction took out of the context, known from the first request after it.
+  reclaimed?: number
 }
 
 export type LogLine = { at: number; who: string; what: string; result: string; agentId?: string }
@@ -258,7 +272,7 @@ export type TestEdit = { path: string; removed: number; skips: number; at: numbe
 export type TestReview = { files: TestEdit[]; dropped: { command: string; ran: number; skipped: number; ranNow: number; skippedNow: number }[]; isGreen: boolean }
 
 // One turn on the web view's clock; `isLive` while it still runs. `attention`: the done gate's last score for it, when it judged the turn.
-export type WebTurn = { startedAt: number; wallMs: number; buckets: Record<string, number>; isLive?: boolean; prompt?: string; answer?: string; attention?: number }
+export type WebTurn = { startedAt: number; wallMs: number; buckets: Record<string, number>; isLive?: boolean; prompt?: string; answer?: string; attention?: number; cachePct?: number; isCold?: boolean }
 
 export type Actor = 'you' | 'model' | 'shell' | 'files' | 'web' | 'browser' | 'agents' | 'skills' | 'hooks' | 'mcp' | 'memory'
 // One model request of the main loop; `ms` is set once its answer is in. With a `note` it is a moment that is no call: a hook's context, a memory file loaded, a typed command.
@@ -293,7 +307,8 @@ export type WebSnapshot = {
   // The list starts partway: older steps of the turn fell out of the history, or the list was cut for sending.
   isStepsCut?: boolean
   // `credits` only from a Kiro Crew chat on kiro-cli, which reports them in place of tokens and cost.
-  usage: { ctxPct?: number; ctxTokens?: number; ctxWindow?: number; rate: { kind: string; pct: number; resetsAt?: number }[]; usd: number; credits?: number }
+  // `compactPct`: the context against the auto-compact threshold, where one is known. `cache`: the prompt cache's lifetime, when it lapses, and what the next prompt pays for the context read from it (`readUsd`) or written again (`writeUsd`).
+  usage: { ctxPct?: number; ctxTokens?: number; ctxWindow?: number; compactPct?: number; cache?: { ttl: '5m' | '1h'; expiresAt: number; readUsd?: number; writeUsd?: number }; rate: { kind: string; pct: number; resetsAt?: number }[]; usd: number; credits?: number }
   turns: WebTurn[]
   turnCount: number
   active: Active[]

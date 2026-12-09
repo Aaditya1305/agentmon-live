@@ -27,7 +27,7 @@ test('the command starts a server and frames its page, and a second run sets the
   writeFileSync(join(dir, 'node_modules/vscode/index.js'), `const made = []
 module.exports = { made, ViewColumn: {}, commands: { registerCommand() {} }, window: { createWebviewPanel: (...a) => made.push({ options: a[3], webview: {}, reveals: 0, onDidDispose() {}, reveal() { this.reveals += 1 } }) && made.at(-1) } }`)
   const script = `const ext = require(${JSON.stringify(join(ROOT, 'vscode/extension.js'))})
-ext.open('47495').then(() => { const first = require('vscode').made[0].webview.html; return ext.open('47495').then(() => first) }).then(async first => {
+ext.open('27495').then(() => { const first = require('vscode').made[0].webview.html; return ext.open('27495').then(() => first) }).then(async first => {
   const [tab, ...more] = require('vscode').made
   const src = tab.webview.html.match(/<iframe src="([^"]+)"/)[1]
   console.log(JSON.stringify({ src, more: more.length, reveals: tab.reveals, isNew: first !== tab.webview.html, options: tab.options, status: (await fetch(src)).status }))
@@ -38,7 +38,7 @@ ext.open('47495').then(() => { const first = require('vscode').made[0].webview.h
   const r = spawnSync(process.execPath, ['-e', script], { env: { ...process.env, NODE_PATH: join(dir, 'node_modules'), AGENTMON_WEB_TOKEN_FILE: token, AGENTMON_KIRO_FILE: none, KIROCREW_HOME: none, CODEX_HOME: none, AGENTMON_WEB_IDLE_MS: '3000', AGENTMON_WEB_SWEEP_MS: '100' }, encoding: 'utf8', timeout: 20000 })
   assert.equal(r.status, 0, r.stderr)
   const seen = JSON.parse(r.stdout)
-  assert.match(seen.src, /^http:\/\/localhost:47495\/(\?c=[0-9a-f]{32})?$/)
-  assert.deepEqual(seen.options.portMapping, [{ webviewPort: 47495, extensionHostPort: 47495 }])
+  assert.match(seen.src, /^http:\/\/localhost:27495\/(\?c=[0-9a-f]{32})?$/)
+  assert.deepEqual(seen.options.portMapping, [{ webviewPort: 27495, extensionHostPort: 27495 }])
   assert.deepEqual([seen.status, seen.more, seen.reveals, seen.isNew], [200, 0, 1, true])
 })

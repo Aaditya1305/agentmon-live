@@ -48,7 +48,7 @@ test('a server asked for by a gateway may be framed by it and outlives its sessi
   const gateway = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'])
   children.push(gateway)
   writeFileSync(file, JSON.stringify({ pid: gateway.pid, origins: ['http://127.0.0.1:5476'] }))
-  const port = 47480
+  const port = 27480
   const server = spawn(process.execPath, [join(ROOT, 'server/web.mjs'), 'serve', String(port), '--open'], { env: { ...process.env, AGENTMON_KIRO_FILE: file, KIROCREW_HOME: join(dir, 'none'), CODEX_HOME: join(dir, 'none'), AGENTMON_WEB_IDLE_MS: '200', AGENTMON_WEB_SWEEP_MS: '100' }, stdio: 'ignore' })
   children.push(server)
   let exited = false
@@ -62,7 +62,7 @@ test('a server asked for by a gateway may be framed by it and outlives its sessi
 })
 
 test('without a gateway only a VS Code webview may frame the page, and nothing else of the server', async () => {
-  const port = 47481
+  const port = 27481
   children.push(spawn(process.execPath, [join(ROOT, 'server/web.mjs'), 'serve', String(port), '--open'], { env: { ...process.env, AGENTMON_KIRO_FILE: join(dir, 'none.json'), KIROCREW_HOME: join(dir, 'none'), CODEX_HOME: join(dir, 'none') }, stdio: 'ignore' }))
   assert.ok(await until(() => get(port, '/health').then(() => true, () => false)))
   assert.match((await get(port, '/')).headers['content-security-policy'], /frame-ancestors vscode-webview: vscode-file:;/)
@@ -101,7 +101,7 @@ test('the start hook writes the host file and the stop hook removes only its own
 })
 
 test('started as Kiro Crew starts a backend, with no arguments and PORT set, the relay serves', async () => {
-  const port = 47491
+  const port = 27491
   children.push(spawn(process.execPath, [join(ROOT, 'server/web.mjs')], { env: { ...process.env, PORT: String(port) }, stdio: 'ignore' }))
   assert.ok(await until(async () => (await get(port, '/health').catch(() => undefined))?.statusCode === 200), 'no server')
 })
@@ -135,12 +135,12 @@ test('with the app\'s secret in place, sessions use it and leave none in ~/.clau
   // In the sandbox the file is there but reads empty.
   writeFileSync(join(data, 'web.token'), '')
   const begun = Date.now()
-  assert.equal(spawnSync(process.execPath, [join(ROOT, 'server/web.mjs'), 'ensure', '47496'], { env, encoding: 'utf8' }).status, 1)
+  assert.equal(spawnSync(process.execPath, [join(ROOT, 'server/web.mjs'), 'ensure', '27496'], { env, encoding: 'utf8' }).status, 1)
   assert.ok(Date.now() - begun < 2000, 'gives up at once, with no server started to wait for')
   assert.equal(existsSync(legacy), false)
   writeFileSync(join(data, 'web.token'), 'ef'.repeat(32))
-  const ok = spawnSync(process.execPath, [join(ROOT, 'server/web.mjs'), 'ensure', '47496'], { env, encoding: 'utf8' })
+  const ok = spawnSync(process.execPath, [join(ROOT, 'server/web.mjs'), 'ensure', '27496'], { env, encoding: 'utf8' })
   assert.equal(ok.status, 0, ok.stderr)
-  assert.match(ok.stdout, /"port":47496/)
+  assert.match(ok.stdout, /"port":27496/)
   assert.equal(existsSync(legacy), false)
 })

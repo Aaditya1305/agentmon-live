@@ -1,9 +1,10 @@
 import type { TestBody } from 'claude-code/testing'
 import { expect, mock, test } from 'claude-code/testing'
 
-import { areaOf, cells, dur, focusList, isCorrection, isNewTask, liveBuckets, peakEnd, sparkline } from '../hooks/insights'
+import { areaOf, cacheCost, cacheLeftMs, cacheSeen, cacheState, cells, dur, focusList, isCorrection, isNewTask, liveBuckets, peakEnd, sparkline } from '../hooks/insights'
+import { applyOptions } from '../hooks/options'
 import { EMPTY_INSIGHTS, shapeInsights } from '../hooks/state'
-import { withOptions } from './options-helper'
+import { entries, withOptions } from './options-helper'
 
 type On = Parameters<TestBody>[1]
 
@@ -69,6 +70,20 @@ test('focus ranks a hanging call over a re-read file', async () => {
   expect(list[0]?.prompt).toMatch(/stuck/)
 })
 
+test('with costAlert set, focus says when the session cost is past it, and again at each further multiple', async () => {
+  const at = { ins: EMPTY_INSIGHTS, doing: [], agents: [], window: 1000000, now: 0 }
+  applyOptions({ costAlert: '10' }, undefined)
+  expect(focusList({ ...at, usd: 9.99 })).toEqual([])
+  const [first] = focusList({ ...at, usd: 12.5 })
+  expect([first?.tag, first?.text, first?.key]).toEqual(['cost', 'session cost $12.50 is past your $10.00 alert', 'spend:1'])
+  expect(focusList({ ...at, usd: 20 })[0]?.key).toBe('spend:2')
+  expect(focusList({ ...at })).toEqual([])
+  for (const off of [{}, { costAlert: 'x' }, { costAlert: -5 }]) {
+    applyOptions(off, undefined)
+    expect(focusList({ ...at, usd: 500 })).toEqual([])
+  }
+})
+
 test('focus puts a session finding above a machine-wide one, whatever the scores', async () => {
   const list = focusList({ ins: { ...EMPTY_INSIGHTS, mcpTokens: 300_000, reads: { '/r/a.ts': 4 } }, doing: [], agents: [], window: 1_000_000, now: 0, learned: [{ key: 'mem:x', score: 99, tag: 'memory', color: 'yellow', text: 'm', isGlobal: true }] })
   expect(list.map(x => [x.tag, x.isGlobal ?? false])).toEqual([['re-read', false], ['memory', true], ['mcp', true]])
@@ -97,7 +112,9 @@ test('a turn is split into model, tool and approval time', async ($, on) => {
     return { isFilled: true }
   })
   on('tool.check', () => ({ decision: asking ? 'ask' : 'allow' }))
+  const seen = entries()
   on('tool.call', async (_, e) => {
+    seen.enter()
     await clock.sleep(e.tool === 'Bash' ? 40_000 : 6000)
     return { result: {}, text: 'x'.repeat(e.tool === 'Read' ? 60_000 : 10) }
   })
@@ -112,9 +129,11 @@ test('a turn is split into model, tool and approval time', async ($, on) => {
   await clock.advance(10_000)
   await step
   const read = $.tool.call({ tool: 'Read', file_path: '/repo/hooks/big.json', tool_use_id: 'r1' })
+  await seen.reached(1)
   await clock.advance(6000)
   await read
   const bash = $.tool.call({ tool: 'Bash', command: 'npm run build', tool_use_id: 'b1' })
+  await seen.reached(2)
   await clock.settle()
   asking = true
   await $.tool.check({ tool: 'Bash', input: { command: 'npm run build' }, tool_use_id: 'b1' })
@@ -148,9 +167,11 @@ test('a turn is split into model, tool and approval time', async ($, on) => {
 test('the same failing call three times is a loop; a long call in flight is slow', async ($, on) => {
   const clock = mock.clock(on)
   engine(on)
+  const seen = entries()
   on('tool.call', async (_, e) => {
     if (e.tool === 'Bash' && (e as { command?: string }).command === 'npm test') return { result: {}, text: 'FAIL', isError: true }
-    await clock.sleep(200_000)
+    seen.enter()
+    await clock.sleep(100_000)
     return { result: {} }
   })
 
@@ -158,6 +179,7 @@ test('the same failing call three times is a loop; a long call in flight is slow
   await $.turn.start({ text: 'fix', turnId: 'm1' })
   for (let i = 0; i < 3; i++) await $.tool.call({ tool: 'Bash', command: 'npm test' })
   const hang = $.tool.call({ tool: 'Bash', command: 'npm run dev', tool_use_id: 'h1' })
+  await seen.reached(1)
   await clock.advance(90_000)
 
   const ui = await $.ui.mount(PANE)
@@ -170,7 +192,7 @@ test('the same failing call three times is a loop; a long call in flight is slow
   expect(left).toEqual(['ERROR', 'FAILED'])
   await ui.press({ key: 'attention:dismiss' })
   expect(await ui.find({ type: 'Text', text: /nothing needs you/ })).toBeTruthy()
-  await clock.advance(200_000)
+  await clock.advance(11_000)
   await hang
   await ui.unmount()
 })
@@ -265,11 +287,147 @@ test('plan readings build the pace; a new window starts a fresh list', async ($,
 
 test('a large session idle past the cache life warns before the next prompt', async () => {
   const now = 10 * 3_600_000
-  const cold = (idleMin: number, tokens: number) =>
-    focusList({ ins: { ...EMPTY_INSIGHTS, lastActive: now - idleMin * 60_000 }, doing: [], agents: [], window: 1000000, tokens, now }).filter(x => x.tag === 'cold')
+  const cold = (idleMin: number, tokens: number, more: Partial<typeof EMPTY_INSIGHTS> = { cacheTtl: '1h' }) =>
+    focusList({ ins: { ...EMPTY_INSIGHTS, lastActive: now - idleMin * 60_000, cacheAt: now - idleMin * 60_000, ...more }, doing: [], agents: [], window: 1000000, tokens, now }).filter(x => x.tag === 'cold')
   expect(cold(70, 180_000).map(x => x.text)).toEqual(['prompt cache expired · idle 1h10m · the next prompt re-writes ≈180.0k tokens · /compact first'])
   expect(cold(40, 180_000)).toEqual([])
   expect(cold(70, 120_000)).toEqual([])
+  // A five-minute cache is gone long before the hour, and a known price says what the re-write costs.
+  expect(cold(6, 180_000, { cacheTtl: '5m', rewriteRate: 5 / 1e6 }).map(x => x.text)).toEqual(['prompt cache expired · idle 6m00s · the next prompt re-writes ≈180.0k tokens (≈$0.90) · /compact first'])
+  expect(cold(4, 180_000, { cacheTtl: '5m' })).toEqual([])
+  // No request reported a lifetime: unknown, not expired.
+  expect(cold(70, 180_000, {})).toEqual([])
+})
+
+test('a request tells the cache lifetime: a write names it, a read renews it, neither leaves it', () => {
+  const u = (read: number, m5?: number, h1?: number) => ({ cache_read_input_tokens: read, cache_creation_input_tokens: (m5 ?? 0) + (h1 ?? 0), ephemeral_5m_input_tokens: m5, ephemeral_1h_input_tokens: h1 })
+  expect(cacheSeen({}, u(0), 10)).toEqual({ cacheAt: undefined, cacheTtl: undefined })
+  expect(cacheSeen({}, u(500), 10)).toEqual({ cacheAt: 10, cacheTtl: undefined })
+  const hour = cacheSeen({}, u(0, 0, 900), 10)
+  expect(hour).toEqual({ cacheAt: 10, cacheTtl: '1h' })
+  expect(cacheSeen(hour, u(900), 50)).toEqual({ cacheAt: 50, cacheTtl: '1h' })
+  // It wrote both: the shorter one decides.
+  expect(cacheSeen(hour, u(0, 100, 900), 60)).toEqual({ cacheAt: 60, cacheTtl: '5m' })
+  expect(cacheSeen(hour, u(0), 70)).toEqual(hour)
+
+  expect(cacheLeftMs({}, 0)).toBeUndefined()
+  // The next prompt's price for the context, read or written again; none without both rates or under a cent.
+  expect(cacheCost({ rewriteRate: 0.5, readRate: 0.25 }, 4)).toEqual({ read: 1, write: 2 })
+  expect(cacheCost({ rewriteRate: 0.5 }, 4)).toBeUndefined()
+  expect(cacheCost({ rewriteRate: 0.5, readRate: 0.25 }, 0)).toBeUndefined()
+  expect(cacheLeftMs({ cacheAt: 0, cacheTtl: '5m' }, 240_000)).toBe(60_000)
+  expect(cacheLeftMs({ cacheAt: 0, cacheTtl: '1h' }, 4_000_000)).toBe(0)
+  expect(cacheState({ cacheAt: 0 }, 0)).toBeUndefined()
+  expect(cacheState({ cacheAt: 0, cacheTtl: '1h' }, 60_000)).toBe('warm')
+  expect(cacheState({ cacheAt: 0, cacheTtl: '1h' }, 50 * 60_000)).toBe('expiring')
+  expect(cacheState({ cacheAt: 0, cacheTtl: '5m' }, 300_000)).toBe('cold')
+})
+
+test('the context warning counts against the auto-compact threshold where one is known', () => {
+  const warn = (tokens: number, compactAt?: number, percent?: number) =>
+    focusList({ ins: { ...EMPTY_INSIGHTS, compactAt }, doing: [], agents: [], window: 1_000_000, tokens, percent, now: 0 }).filter(x => x.tag === 'context').map(x => [x.color, x.text])
+  expect(warn(140_000, 200_000, 14)).toEqual([])
+  expect(warn(150_000, 200_000, 15)).toEqual([['yellow', 'context 75% of the auto-compact threshold · approaching compaction']])
+  expect(warn(180_000, 200_000, 18)).toEqual([['red', 'context 90% of the auto-compact threshold · compaction is likely soon']])
+  // Auto-compaction off or its threshold unknown: the window is all there is to measure against.
+  expect(warn(850_000, undefined, 85)).toEqual([['red', 'context 85% of the window']])
+  expect(warn(700_000, undefined, 70)).toEqual([])
+})
+
+test('the pane names the cache lifetime a request reported, and what a compaction freed', async ($, on) => {
+  withOptions(on, { layout: 'classic' })
+  const clock = mock.clock(on)
+  engine(on, 30, { categories: [], mcpTools: [], memoryFiles: [], isAutoCompactEnabled: true, autoCompactThreshold: 500_000 })
+  let last: { cachePct?: number; isCold?: boolean } | undefined
+  on('state.set', (_, e, next) => {
+    const set = e as { key?: string; value?: { last?: typeof last } }
+    if (set.key === 'insights') last = set.value?.last
+    return next(e)
+  })
+  on('session.compact', () => ({ messages: [{ role: 'user', text: 'summary', toolUses: [] }] }))
+  on('turn.step', async function* () {
+    return { turnId: 'm1', index: 0, answer: '', toolUses: [], stopReason: 'end_turn' as const, usage: { ...USAGE(1000, 39_000), cache_creation_input_tokens: 10_000, ephemeral_5m_input_tokens: 0, ephemeral_1h_input_tokens: 10_000 } }
+  })
+  await $.session.start({ cwd: '/repo', surface: 'terminal', isInteractive: true })
+  await $.session.compact({ trigger: 'auto', messages: [{ role: 'user', text: 'long', toolUses: [] }] })
+  await $.turn.start({ text: 'go', turnId: 'm1' })
+  await drain($.turn.step({ turnId: 'm1', index: 0, model: 'claude-opus-5-5', messageCount: 1 }))
+  // The request's numbers are booked off the stream's path, before the turn ends.
+  await clock.settle()
+  await $.turn.complete({ answer: 'ok', durationMs: 1000, isAborted: false, turnId: 'm1', reason: 'answer' })
+  await clock.settle()
+  const ui = await $.ui.mount(PANE)
+  expect(await ui.find({ type: 'Text', text: /1h · until \d\d:\d\d/ })).toBeTruthy()
+  expect(await ui.find({ type: 'Text', text: /hit 78% this session/ })).toBeTruthy()
+  // 300k tokens on Opus 5.5: read at $0.20 per million, written again for an hour at $8.
+  expect(await ui.find({ type: 'Text', text: /next prompt ≈\$0\.06 · ≈\$2\.40 once expired/ })).toBeTruthy()
+  // The threshold at half the window is marked at half the bar.
+  expect(await ui.find({ type: 'Text', text: /^▕█{7}▎ {4}╎ {11}▏$/ })).toBeTruthy()
+  // 300k before the compaction, 50k at the first request after it.
+  expect(await ui.find({ type: 'Text', text: /1× compacted −250\.0k/ })).toBeTruthy()
+  await ui.unmount()
+  // The finished turn keeps its cache share.
+  expect([last?.cachePct, last?.isCold]).toEqual([78, undefined])
+})
+
+test('a turn begun after the cache expired is marked as a cold start', async ($, on) => {
+  withOptions(on, { web: 'off' })
+  const clock = mock.clock(on)
+  engine(on, 30)
+  let last: { cachePct?: number; isCold?: boolean } | undefined
+  on('state.set', (_, e, next) => {
+    const set = e as { key?: string; value?: { last?: typeof last } }
+    if (set.key === 'insights') last = set.value?.last
+    return next(e)
+  })
+  on('turn.step', async function* () {
+    return { turnId: 'm1', index: 0, answer: '', toolUses: [], stopReason: 'end_turn' as const, usage: { ...USAGE(1000, 39_000), cache_creation_input_tokens: 10_000, ephemeral_5m_input_tokens: 10_000 } }
+  })
+  await $.session.start({ cwd: '/repo', surface: 'terminal', isInteractive: true })
+  for (const [turnId, wait] of [['m1', 0], ['m2', 60_000], ['m3', 301_000]] as const) {
+    await clock.advance(wait)
+    await $.turn.start({ text: 'go', turnId })
+    if (turnId === 'm1') await drain($.turn.step({ turnId, index: 0, model: 'claude-opus-5-5', messageCount: 1 }))
+    await clock.settle()
+    await $.turn.complete({ answer: 'ok', durationMs: 1000, isAborted: false, turnId, reason: 'answer' })
+    await clock.settle()
+    // Only the turn begun past the five minutes is cold.
+    expect(last?.isCold).toBe(turnId === 'm3' ? true : undefined)
+  }
+})
+
+test('with cacheAlert on, a large idle session warns once before its cache expires, by toast and webhook', async ($, on) => {
+  withOptions(on, { cacheAlert: true, notifyUrl: 'https://ntfy.sh/mine', web: 'off' })
+  const clock = mock.clock(on)
+  engine(on, 20)
+  const toasts: string[] = []
+  on('ui.toast', (_, e) => {
+    toasts.push(e.text)
+    return { value: undefined }
+  })
+  const sent: string[] = []
+  on('http.fetch', (_, e) => {
+    if (e.url === 'https://ntfy.sh/mine') sent.push(String(e.init?.body))
+    return { value: { status: 200, ok: true, headers: {}, text: '' } }
+  })
+  on('turn.step', async function* () {
+    return { turnId: 'm1', index: 0, answer: '', toolUses: [], stopReason: 'end_turn' as const, usage: { ...USAGE(1000, 189_000), cache_creation_input_tokens: 10_000, ephemeral_5m_input_tokens: 0, ephemeral_1h_input_tokens: 10_000 } }
+  })
+  await $.session.start({ cwd: '/repo', surface: 'terminal', isInteractive: true })
+  await $.turn.start({ text: 'go', turnId: 'm1' })
+  await drain($.turn.step({ turnId: 'm1', index: 0, model: 'claude-opus-5-5', messageCount: 1 }))
+  await clock.settle()
+  await $.turn.complete({ answer: 'ok', durationMs: 1000, isAborted: false, turnId: 'm1', reason: 'answer' })
+  await clock.settle()
+  sent.length = 0
+  await clock.advance(47 * 60_000)
+  expect(toasts).toEqual([])
+  // The last fifth of the hour: twelve minutes left, 200k tokens at $8 per million to write again.
+  await clock.advance(60_000)
+  expect(toasts).toEqual(['prompt cache expires in 12m00s · after that the next prompt re-writes ≈200.0k tokens (≈$1.60) · send a prompt or /compact now'])
+  expect(sent.length).toBe(1)
+  await clock.advance(20 * 60_000)
+  expect(toasts.length).toBe(1)
 })
 
 test('peak hours are weekdays 05:00 to 11:00 Pacific, and show only with plan windows', async () => {
@@ -292,7 +450,7 @@ test('the german pane names the insights', async ($, on) => {
   await $.session.start({ cwd: '/repo', surface: 'terminal', isInteractive: true })
   await clock.settle()
   const ui = await $.ui.mount(PANE)
-  expect(await ui.find({ type: 'Text', text: /^ KONTEXT  Kontext 85% · Verdichtung steht bevor/ })).toBeTruthy()
+  expect(await ui.find({ type: 'Text', text: /^ KONTEXT  Kontext 85% des Fensters/ })).toBeTruthy()
   expect(await ui.find({ type: 'Text', text: /FOKUS/ })).toBeTruthy()
   await ui.unmount()
 })
@@ -319,7 +477,9 @@ test('focus and insights draw on desktop too', async ($, on) => {
   withOptions(on, { layout: 'classic' })
   const clock = mock.clock(on)
   engine(on, 90)
+  const seen = entries()
   on('tool.call', async () => {
+    seen.enter()
     await clock.sleep(7000)
     return { result: {}, text: 'ok' }
   })
@@ -327,13 +487,14 @@ test('focus and insights draw on desktop too', async ($, on) => {
   await $.turn.start({ text: 'go', turnId: 'm1' })
   // Grep is not in this build's typed tool list; the engine still raises it.
   const call = $.tool.call({ tool: 'Grep', pattern: 'x', path: '/repo/src/api' } as never)
+  await seen.reached(1)
   await clock.advance(7000)
   await call
   await $.turn.complete({ answer: 'ok', durationMs: 7000, isAborted: false, turnId: 'm1', reason: 'answer' })
   await clock.settle()
   for (const surface of ['terminal', 'desktop'] as const) {
     const ui = await $.ui.mount({ ...PANE, surface })
-    expect(await ui.find({ type: 'Text', text: /context 90% · compaction is near/ })).toBeTruthy()
+    expect(await ui.find({ type: 'Text', text: /context 90% of the window/ })).toBeTruthy()
     expect(await ui.find({ type: 'Text', text: /^\s+7\.0s Grep/ })).toBeTruthy()
     await ui.unmount()
   }

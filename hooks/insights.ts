@@ -28,9 +28,14 @@ export const MCP_SHARE = 0.1
 // Plan-window pace is judged over readings 5 to 15 minutes apart.
 export const PACE_MIN_MS = 5 * 60_000
 export const PACE_MAX_MS = 15 * 60_000
-// The prompt cache lives an hour; past that a session this large pays to write it again.
-export const CACHE_TTL_MS = 3_600_000
+// How long the prompt cache keeps what a request wrote, by the lifetime the API reported; past it a large session pays to write it again.
+export const TTL_MS = { '5m': 300_000, '1h': 3_600_000 } as const
+// The last fifth of the lifetime counts as expiring: one minute of five, twelve of sixty.
+export const EXPIRING_SHARE = 0.2
 export const COLD_MIN_TOKENS = 150_000
+// Share of the auto-compact threshold in use, in percent: compaction approaching, then likely soon.
+export const COMPACT_NEAR = 75
+export const COMPACT_SOON = 90
 // Corrections in a row before Focus suggests starting over, and the reads a subagent needs before its model is questioned.
 export const CORRECTIONS = 2
 export const READ_ONLY_CALLS = 3
@@ -208,6 +213,8 @@ export type FocusInput = {
   window: number
   // The main context's size now, when known.
   tokens?: number
+  // The session's cost so far, where the harness reports one.
+  usd?: number
   now: number
   // What past sessions say (learn.ts); a context plan from it replaces the plain context warning.
   learned?: readonly Insight[]
@@ -217,8 +224,37 @@ export type FocusInput = {
   leaks?: readonly Leak[]
 }
 
+type CacheSeen = Pick<Insights, 'cacheAt' | 'cacheTtl'>
+
+// What a main-loop request sent at `at` says about the prompt cache: a write names the lifetime (the shorter when it wrote both), a read renews the one before.
+export function cacheSeen(v: CacheSeen, u: { cache_read_input_tokens: number; cache_creation_input_tokens: number; ephemeral_5m_input_tokens?: number; ephemeral_1h_input_tokens?: number }, at: number): CacheSeen {
+  if (u.cache_read_input_tokens + u.cache_creation_input_tokens === 0) return { cacheAt: v.cacheAt, cacheTtl: v.cacheTtl }
+  return { cacheAt: at, cacheTtl: u.ephemeral_5m_input_tokens ? '5m' : u.ephemeral_1h_input_tokens ? '1h' : v.cacheTtl }
+}
+
+// Milliseconds until the prompt cache lapses, 0 once it has; undefined while no request has reported a lifetime.
+export function cacheLeftMs(v: CacheSeen, now: number): number | undefined {
+  return v.cacheAt === undefined || v.cacheTtl === undefined ? undefined : Math.max(0, v.cacheAt + TTL_MS[v.cacheTtl] - now)
+}
+
+export function cacheState(v: CacheSeen, now: number): 'warm' | 'expiring' | 'cold' | undefined {
+  const left = cacheLeftMs(v, now)
+  if (left === undefined || v.cacheTtl === undefined) return undefined
+  return left === 0 ? 'cold' : left <= TTL_MS[v.cacheTtl] * EXPIRING_SHARE ? 'expiring' : 'warm'
+}
+
+// What the next prompt pays for a context of `size` tokens: read from a warm cache, or written again once it lapsed; undefined without a known price.
+export function cacheCost(v: Pick<Insights, 'rewriteRate' | 'readRate'>, size: number): { read: number; write: number } | undefined {
+  return v.rewriteRate === undefined || v.readRate === undefined || size * v.rewriteRate < 0.01 ? undefined : { read: size * v.readRate, write: size * v.rewriteRate }
+}
+
+// The context as a percentage of the auto-compact threshold; undefined when auto-compaction is off or the threshold is not known.
+export function compactPct(tokens: number | undefined, compactAt: number | undefined): number | undefined {
+  return tokens === undefined || !compactAt ? undefined : Math.round((tokens / compactAt) * 100)
+}
+
 // Everything worth a look, most important first. Pure: the pane draws it, the tests read it.
-export function focusList({ ins, doing, agents, percent, window, tokens, now, learned = [], base, edited = [], testReview, leaks = [] }: FocusInput): Insight[] {
+export function focusList({ ins, doing, agents, percent, window, tokens, usd, now, learned = [], base, edited = [], testReview, leaks = [] }: FocusInput): Insight[] {
   const t = cfg.t.ins
   const out: Insight[] = [...learned]
 
@@ -272,14 +308,19 @@ export function focusList({ ins, doing, agents, percent, window, tokens, now, le
   }
 
   const biggest = [...ins.big].sort((a, b) => b.tokens - a.tokens)[0]
-  if (percent !== undefined && isHigh(percent) && !learned.some(x => x.key.startsWith('ctxplan:'))) {
+  // Against the auto-compact threshold where it is known; else against the window, which says less about when compaction comes.
+  const toCompact = compactPct(tokens ?? ins.ctx.at(-1), ins.compactAt)
+  const warnPct = toCompact !== undefined ? (toCompact >= COMPACT_NEAR ? toCompact : undefined) : percent !== undefined && isHigh(percent) ? percent : undefined
+  if (warnPct !== undefined && !learned.some(x => x.key.startsWith('ctxplan:'))) {
+    const isSoon = toCompact === undefined || toCompact >= COMPACT_SOON
+    const top = biggest ? `${biggest.tool} ${callText(biggest)} ≈${kilo(biggest.tokens)}` : undefined
     out.push({
-      key: `context:${Math.floor(percent / 5)}`,
-      score: 85,
+      key: `context:${Math.floor(warnPct / 5)}`,
+      score: isSoon ? 85 : 60,
       tag: t.tag.context,
-      color: 'red',
-      text: t.contextHigh(percent, biggest ? `${biggest.tool} ${callText(biggest)} ≈${kilo(biggest.tokens)}` : undefined),
-      prompt: t.promptContext(percent),
+      color: isSoon ? 'red' : 'yellow',
+      text: toCompact === undefined ? t.contextHigh(warnPct, top) : t.compactNear(toCompact, isSoon, top),
+      prompt: t.promptContext(percent ?? warnPct),
     })
   }
 
@@ -376,6 +417,11 @@ export function focusList({ ins, doing, agents, percent, window, tokens, now, le
     out.push({ key: 'mcp', score: 25, isGlobal: true, tag: t.tag.mcp, color: 'blue', text: t.mcp(kilo(ins.mcpTokens), Math.round((ins.mcpTokens / window) * 100)) })
   }
 
+  // Raised again at each further multiple, so one dismissed at $10 is back at $20.
+  if (cfg.costAlert > 0 && usd !== undefined && usd >= cfg.costAlert) {
+    out.push({ key: `spend:${Math.floor(usd / cfg.costAlert)}`, score: 60, tag: t.tag.cost, color: 'yellow', text: t.spend(`$${usd.toFixed(2)}`, `$${cfg.costAlert.toFixed(2)}`) })
+  }
+
   // A plan window filling faster than it resets.
   for (const [kind, list] of Object.entries(ins.limits)) {
     const last = list.at(-1)
@@ -398,8 +444,9 @@ export function focusList({ ins, doing, agents, percent, window, tokens, now, le
 
   // A large session idle past the prompt cache's life: the next prompt writes it all again.
   const size = tokens ?? ins.ctx.at(-1) ?? ins.lastTokens ?? 0
-  if (!ins.turn && ins.lastActive !== undefined && now - ins.lastActive >= CACHE_TTL_MS && size >= COLD_MIN_TOKENS) {
-    out.push({ key: `cold:${ins.lastActive}`, score: 50, tag: t.tag.cold, color: 'yellow', text: t.cold(dur(now - ins.lastActive), kilo(size)) })
+  if (!ins.turn && cacheLeftMs(ins, now) === 0 && size >= COLD_MIN_TOKENS) {
+    const usd = ins.rewriteRate === undefined ? undefined : (size * ins.rewriteRate).toFixed(2)
+    out.push({ key: `cold:${ins.cacheAt}`, score: 50, tag: t.tag.cold, color: 'yellow', text: t.cold(dur(now - (ins.lastActive ?? ins.cacheAt ?? now)), kilo(size), usd) })
   }
 
   // Limits may be used up faster in peak hours; only plans report a `seven_day` window.

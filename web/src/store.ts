@@ -5,7 +5,7 @@ import { keepEvents, keptEvents } from './events.ts'
 import { DEFAULT_VIEW } from './flow.ts'
 import { parseIds } from './format.ts'
 import { fill } from './kpi.ts'
-import { currentOf, sessionOfSlot, SILENT_MS, silentIds, withLive, withoutSessions, withSnapshot, type SessionState } from './sessions.ts'
+import { currentOf, quietIds, sessionOfSlot, SILENT_MS, silentIds, staysAway, withLive, withoutSessions, withSnapshot, type SessionState } from './sessions.ts'
 
 export { currentOf }
 
@@ -181,8 +181,9 @@ export function clockOf(s: WebSnapshot): number {
   return hasNoSignal(state, s.session.id) ? s.now : s.now + Date.now() - got
 }
 
-// Put away by the person in this tab. The server sends a stopped session again on each connection: it stays away until it reports anew.
+// Put away by the person in this tab. The server sends a stopped session again on each connection: it stays away until it reports anew, an idle one until it works again.
 const dismissed = new Set<string>()
+const idleAway = new Set<string>()
 
 export function dismiss(id: string): void {
   dismissed.add(id)
@@ -190,6 +191,15 @@ export function dismiss(id: string): void {
   silent.delete(id)
   state = { ...withoutSessions(state, x => x === id), silent }
   emit()
+}
+
+export const quietSessions = (st: State) => quietIds(st.sessions, st.isDown ? new Set(st.sessions.keys()) : st.silent, currentOf(st)?.session.id)
+
+export function dismissQuiet(): void {
+  for (const id of quietSessions(state)) {
+    if (!hasNoSignal(state, id)) idleAway.add(id)
+    dismiss(id)
+  }
 }
 
 // One timer for every panel's clock, and none of it in a hidden tab.
@@ -251,8 +261,9 @@ const focusKeys = (s: WebSnapshot | undefined) => s?.focus?.map(f => f.key).join
 const savedEvents = new Map<string, string>()
 function received(id: string, snapshot: WebSnapshot, age = 0): void {
   if (dismissed.has(id)) {
-    if (age > SILENT_MS) return
+    if (staysAway(snapshot, age, idleAway.has(id))) return
     dismissed.delete(id)
+    idleAway.delete(id)
   }
   const before = focusKeys(state.sessions.get(id))
   const now = Date.now()

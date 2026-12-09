@@ -32,11 +32,12 @@ export const WAIT_MIN_MS = 30_000
 export const WAIT_SHARE = 0.3
 // As in hooks/format.ts; a test holds the patterns equal.
 const RUN = String.raw`(?:npm|pnpm|yarn|bun)\s+(?:(?:--filter|-F|--prefix|-C|--dir|-w|--workspace)(?:=|\s+)\S+\s+|(?:-r|--recursive)\s+|workspace\s+\S+\s+)*(?:run\s+)?`
+const GRADLE = String.raw`(?:\S*\\)?(?:gradlew(?:\.bat)?|gradle)\s+(?:(?:-x|--exclude-task)(?:\s+|=)\S+\s+|(?!-x\s|--exclude-task[\s=])\S+\s+)*?:?(?:[\w.-]+:)*`
 const CHECKS = [
-  ['typecheck', new RegExp(String.raw`^(?:tsc|${RUN}(?:typecheck|type-check)|mypy|pyright|cargo check)\b`)],
-  ['lint', new RegExp(String.raw`^(?:${RUN}lint|eslint|ruff|clippy|golangci-lint|flake8|biome (?:check|lint)|(?:claude )?plugin validate)\b`)],
-  ['test', new RegExp(String.raw`^(?:${RUN}(?:test\b|t(?![\w:-]))|go test|cargo test|pytest|unittest|jest|vitest|mocha|node --test|deno test|playwright test|gradlew? test|mvn test|dotnet test|(?:claude )?plugin test|make test)\b`)],
-  ['build', new RegExp(String.raw`^(?:${RUN}build|cargo build|go build|make(?!\s+(?:clean|distclean|install|help)\b)|webpack|esbuild|vite build)\b`)],
+  ['typecheck', new RegExp(String.raw`^(?:tsc|${RUN}(?:typecheck|type-check)|mypy|pyright|cargo check|${GRADLE}compile\w*Kotlin(?=\s|$))\b`)],
+  ['lint', new RegExp(String.raw`^(?:${RUN}lint|eslint|ruff|clippy|golangci-lint|flake8|biome (?:check|lint)|(?:claude )?plugin validate|${GRADLE}(?:lint\w*|ktlintCheck|detekt|spotlessCheck)(?=\s|$))\b`)],
+  ['test', new RegExp(String.raw`^(?:${RUN}(?:test\b|t(?![\w:-]))|go test|cargo test|pytest|unittest|jest|vitest|mocha|node --test|deno test|playwright test|mvn test|dotnet test|(?:claude )?plugin test|make test|${GRADLE}(?:test(?:\w*UnitTest)?|connected\w*AndroidTest|check)(?=\s|$))\b`)],
+  ['build', new RegExp(String.raw`^(?:${RUN}build|cargo build|go build|make(?!\s+(?:clean|distclean|install|help)\b)|webpack|esbuild|vite build|${GRADLE}(?:assemble\w*|build|bundle\w*)(?=\s|$))\b`)],
 ]
 const WRAPPERS = /^(?:\w+=\S*\s+)*(?:(?:npx(?:\s+(?:(?:-p|--package)(?:=|\s+)\S+|-y|--yes))*|bunx|sudo|time|timeout\s+\S+|env(?:\s+\w+=\S*)*|uv run|poetry run|python3? -m)\s+)*(?:\S*\/)?/
 

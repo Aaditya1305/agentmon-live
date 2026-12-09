@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url'
 import { chromium } from 'playwright'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
-const PORT = '47390'
+const PORT = '27390'
 const out = process.argv[2] ?? '.'
 // An empty home, so the views are the ones that come with the mod and not this machine's.
 const env = { ...process.env, HOME: mkdtempSync(join(tmpdir(), 'agentmon-shot-')) }
@@ -392,11 +392,11 @@ again.kill()
 const brokenFile = join(out, 'broken-snapshot.json')
 const { learned: _, ...broken } = JSON.parse(readFileSync(join(ROOT, 'tests/fixtures/snapshot.json'), 'utf8'))
 writeFileSync(brokenFile, JSON.stringify(broken))
-const brokenServer = spawn(process.execPath, [join(ROOT, 'server/web.mjs'), 'serve', '47391', '--fixture', brokenFile], { stdio: 'inherit', env })
+const brokenServer = spawn(process.execPath, [join(ROOT, 'server/web.mjs'), 'serve', '27391', '--fixture', brokenFile], { stdio: 'inherit', env })
 process.on('exit', () => brokenServer.kill())
 await new Promise(done => setTimeout(done, 500))
 const guarded = await browser.newPage()
-await guarded.goto('http://127.0.0.1:47391/')
+await guarded.goto('http://127.0.0.1:27391/')
 await guarded.waitForSelector('[data-testid=panel-failed]', { timeout: 3000 }).catch(() => problems.push('guard: a panel that cannot draw shows no notice'))
 if (await guarded.locator('#calls tbody tr').count() === 0) problems.push('guard: one failed panel took the others with it')
 await guarded.screenshot({ path: join(out, 'web-guard.png') })

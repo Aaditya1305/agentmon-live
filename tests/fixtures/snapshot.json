@@ -65,6 +65,15 @@
       "onPace": "on pace",
       "aheadOfPace": "ahead of pace",
       "ofInputTokens": "of input tokens",
+      "cacheLeft": "{ttl} · {t} left",
+      "cacheExpired": "{ttl} · expired",
+      "cacheNext": "next ≈{a} · ≈{b} if expired",
+      "cacheNextCold": "≈{b} to write again",
+      "cacheIfExpired": "≈{b} if expired",
+      "cacheTurn": "Cache hit this turn",
+      "coldStart": "Started after the prompt cache had expired: the context was written again",
+      "cacheTrend": "Cache hit per turn",
+      "ofAutoCompact": "{pct}% of auto-compact threshold",
       "ofSessionTime": "{pct}% of session time",
       "tokens": "Tokens",
       "commands": "Commands",
@@ -155,6 +164,7 @@
       "repeatedApprovals": "Repeated approvals",
       "gatePassed": "Done gate passed",
       "startLink": "Need a combined view, try AgentMon Start",
+      "clearQuiet": "Remove idle and no-signal sessions ({n})",
       "star": "Star Us",
       "gateSent": "Done gate sent it back",
       "gateOpen": "Done gate: open items",
@@ -260,12 +270,15 @@
         "resetsAt": 1793911000000
       }
     ],
-    "usd": 8.42
+    "usd": 8.42,
+    "compactPct": 78,
+    "cache": { "ttl": "1h", "expiresAt": 1793804104000, "readUsd": 0.12, "writeUsd": 1.9 }
   },
   "turns": [
     {
       "startedAt": 1793800100000,
       "wallMs": 42000,
+      "cachePct": 94,
       "buckets": {
         "model": 21000,
         "read": 12000,
@@ -276,6 +289,7 @@
     {
       "startedAt": 1793800300000,
       "wallMs": 118000,
+      "cachePct": 96,
       "buckets": {
         "model": 58000,
         "shell": 40000,
@@ -286,6 +300,8 @@
     {
       "startedAt": 1793800700000,
       "wallMs": 305000,
+      "cachePct": 38,
+      "isCold": true,
       "buckets": {
         "model": 90000,
         "agents": 150000,
@@ -297,6 +313,7 @@
     {
       "startedAt": 1793801500000,
       "wallMs": 240000,
+      "cachePct": 91,
       "buckets": {
         "model": 120000,
         "read": 50000,
@@ -307,6 +324,7 @@
     {
       "startedAt": 1793801900000,
       "wallMs": 420000,
+      "cachePct": 97,
       "buckets": {
         "agents": 210000,
         "model": 130000,
@@ -317,6 +335,7 @@
     {
       "startedAt": 1793802500000,
       "wallMs": 350000,
+      "cachePct": 95,
       "buckets": {
         "model": 170000,
         "edit": 90000,
@@ -332,6 +351,7 @@
         "model": 60000,
         "shell": 40000
       },
+      "cachePct": 96,
       "isLive": true,
       "prompt": "Refactor the review helpers"
     }

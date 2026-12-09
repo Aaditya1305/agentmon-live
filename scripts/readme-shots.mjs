@@ -9,7 +9,7 @@ import { chromium } from 'playwright'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 const OUT = join(ROOT, 'docs/web')
-const PORT = '47392'
+const PORT = '27392'
 const url = `http://127.0.0.1:${PORT}/`
 const raw = readFileSync(join(ROOT, 'tests/fixtures/snapshot.json'), 'utf8')
 const base = JSON.parse(raw.replaceAll('agent-radar', 'shop-api').replaceAll('parser.test', 'coupon.test').replaceAll('parse(', 'round(').replaceAll('web.test', 'payment.test'))
@@ -67,8 +67,8 @@ const snapshot = {
     { key: 'agent:tests:1', tag: 'FAIL', text: 'tester 2 failing: coupon rounds half down', isUrgent: true },
     { key: 'context:7', tag: 'context', text: 'Context is 38% full, and your sessions here compact near 70%.', isUrgent: false },
   ],
-  usage: { ctxPct: 38, ctxTokens: 380_000, ctxWindow: 1_000_000, rate: [{ kind: 'five_hour', pct: 18, resetsAt: NOW + 3 * 3_600_000 }, { kind: 'seven_day', pct: 41, resetsAt: NOW + 4 * 86_400_000 }], usd: 3.12 },
-  turns: [...base.turns.filter(t => !t.isLive), { startedAt: ago(112), wallMs: 112_000, buckets: { model: 46_000, agents: 52_000, shell: 9000, edit: 5000 }, isLive: true, prompt: 'Coupons round the wrong way at checkout, find out why and fix it' }],
+  usage: { ctxPct: 38, ctxTokens: 380_000, ctxWindow: 1_000_000, compactPct: 48, cache: { ttl: '1h', expiresAt: NOW + 41 * 60_000, readUsd: 0.08, writeUsd: 3.04 }, rate: [{ kind: 'five_hour', pct: 18, resetsAt: NOW + 3 * 3_600_000 }, { kind: 'seven_day', pct: 41, resetsAt: NOW + 4 * 86_400_000 }], usd: 3.12 },
+  turns: [...base.turns.filter(t => !t.isLive), { startedAt: ago(112), wallMs: 112_000, buckets: { model: 46_000, agents: 52_000, shell: 9000, edit: 5000 }, isLive: true, cachePct: 97, prompt: 'Coupons round the wrong way at checkout, find out why and fix it' }],
   main: { ...base.main, turnAt: ago(112) },
   turnCount: 12,
   active: running,
@@ -90,7 +90,9 @@ const snapshot = {
   },
 }
 
-const server = spawn(process.execPath, [join(ROOT, 'server/web.mjs'), 'serve', PORT], { stdio: 'inherit', env: { ...process.env, KIROCREW_HOME: '/nonexistent', CODEX_HOME: '/nonexistent' } })
+// Its own empty folders: the server would otherwise show this machine's ended sessions beside the made-up one.
+const STATE = mkdtempSync(join(tmpdir(), 'agentmon-shots-'))
+const server = spawn(process.execPath, [join(ROOT, 'server/web.mjs'), 'serve', PORT, '--open'], { stdio: 'inherit', env: { ...process.env, KIROCREW_HOME: '/nonexistent', CODEX_HOME: '/nonexistent', AGENTMON_HISTORY: join(STATE, 'history'), AGENTMON_SPOOL: join(STATE, 'spool') } })
 process.on('exit', () => server.kill())
 await new Promise(done => setTimeout(done, 500))
 await fetch(`${url}state/readme`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(snapshot) })
@@ -125,7 +127,7 @@ const atMoment = t => {
     focus: snapshot.focus.filter(f => t <= 32 || !f.isUrgent),
     checks: snapshot.checks.filter(c => c.at <= now),
     log: snapshot.log.filter(l => l.at <= now),
-    usage: { ...snapshot.usage, ctxPct: Math.round(12 + 26 * done), ctxTokens: Math.round(120_000 + 260_000 * done), usd: 1 + 2.12 * done },
+    usage: { ...snapshot.usage, ctxPct: Math.round(12 + 26 * done), compactPct: Math.round((12 + 26 * done) / 0.8), ctxTokens: Math.round(120_000 + 260_000 * done), usd: 1 + 2.12 * done },
     turns: snapshot.turns.map(x => (x.isLive ? { ...x, wallMs: 112_000 - t * 1000, buckets: Object.fromEntries(Object.entries(x.buckets).map(([k, v]) => [k, v * done])) } : x)),
   }
 }

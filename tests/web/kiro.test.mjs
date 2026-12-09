@@ -152,7 +152,7 @@ const post = (port, id, value, key) => new Promise((resolve, reject) => {
 
 test('the server lists a live chat, leaves a posted session of the same id alone, and drops the chat once closed', async () => {
   const dir = home(open())
-  const port = 47470
+  const port = 27470
   const WEB = join(HERE, '../../server/web.mjs')
   const token = 'c'.repeat(64)
   writeFileSync(join(dir, 'web.token'), token)
@@ -489,7 +489,7 @@ test('the chat a tab sits beside is read even when closed: its newest log, and n
 
 test('a closed chat a tab asks for is listed while the ask holds, and only to the page that may read', async () => {
   const dir = home()
-  const port = 47472
+  const port = 27472
   const token = 'd'.repeat(64)
   writeFileSync(join(dir, 'web.token'), token)
   const env = { ...process.env, KIROCREW_HOME: dir, CODEX_HOME: dir, AGENTMON_KIRO_FILE: join(dir, 'kiro.json'), AGENTMON_KIRO_POLL_MS: '50', AGENTMON_WEB_TOKEN_FILE: join(dir, 'web.token'), AGENTMON_HISTORY: join(dir, 'history') }

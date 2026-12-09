@@ -172,12 +172,12 @@ On another machine, forward the port under the same number and open the same add
 
 ## Why you want it
 
-- **See it happen.** Every agent, tool call and handoff, live in your browser, in the [agent flow](#overview).
-- **Don't run out.** Cost, context and quota limits at a glance, and when `/clear` or `/compact` would save you money.
+- **See it happen.** Every agent, tool call and handoff, live in your browser, in the [agent flow](#overview). A shell command sent to the background stays listed as running until it ends.
+- **Don't run out.** Cost, context and quota limits at a glance, and when `/clear` or `/compact` would save you money, how long the prompt cache still holds, and what the next prompt costs with it and without it. With `cacheAlert` on, a large idle session tells you shortly before its cache expires. Focus warns when your 5-hour or weekly limit fills faster than it resets, with the time left until it is full, and when the session's cost passes the amount you set (`costAlert`).
 - **Know when to step in.** It raises a waiting approval, a stuck subagent or a failure loop. Press `i` and it drafts the follow-up question for you.
 - **Keep keys off GitHub.** Clicked "don't ask again" on a `curl` with your API token? It now sits in plain text in `.claude/settings.local.json`. AgentMon says so, in red when git would commit the file.
 - **Leave the desk.** Set `notifyUrl` to a Slack webhook or an [ntfy](https://ntfy.sh) topic and your phone tells you when a call waits for approval or the turn has ended.
-- **Trust "done".** Claude says all tests pass? AgentMon checks, and sends it back if they don't.
+- **Trust "done".** Claude says all tests pass? AgentMon checks, and sends it back if they don't. It reads the test, lint, typecheck and build commands of npm, pnpm, yarn, bun, Go, Cargo, pytest, Maven, .NET, make and Gradle, with Android tasks such as `./gradlew :app:testDebugUnitTest`.
 - **Know what to read.** Each finished turn gets an attention score from 0 to 100 with its reasons, such as code edited with no passing check after it, weakened tests, or a choice that should be yours. Below 30 is calm, from 60 the turn needs you. It only informs: it never holds up a stop.
 - **It learns your project.** It remembers flaky tools and recurring errors across sessions, and spots drift in your CLAUDE.md.
 - **Show it.** `Ctrl+K`, then **Save a session card**: a picture of the session's numbers and the done gate's result, ready to post.
@@ -208,9 +208,9 @@ One page, with a rail that moves between its sections: [Overview](#overview) · 
 
 ### Overview
 
-Context, quotas, cache hits, cost and turns measured against their limits or your usual sessions, coloured good or bad. Pins move on a change and shake slightly while the page is connected. The top bar shows the last turn's attention score beside the done gate's result, the session list shows it per session, and the turn clock per turn.
+Context, quotas, cache hits, cost and turns measured against their limits or your usual sessions, coloured good or bad. The cache dial's ring drains with the prompt cache's life, its note says what the next prompt costs once the cache has expired, and the line under it draws the cache hit turn by turn. Pins move on a change and shake slightly while the page is connected. The top bar shows the last turn's attention score beside the done gate's result, the session list shows it per session, and the turn clock per turn.
 
-![Top band: dials for context, quotas and cache hits, rulers for cost, turns and time blocked on you, and a bar splitting tokens in and out](docs/web/band.png)
+![Top band: dials for context with the auto-compact mark, quotas and cache hits with the cache's remaining life and the next prompt's price, rulers for cost, turns and time blocked on you, and a bar splitting tokens in and out](docs/web/band.png)
 
 The agent flow shows who started whom, when each subagent handed back, the messages agents sent each other, and where a call failed. Dashed lanes are still running; dotted verticals are check runs, such as tests. Drag the strip on top to pick a time, or press 1, 5 or 15 min, and the waterfall below follows it.
 

@@ -45,10 +45,10 @@ cd web && npm ci && npm run build
 To draw the page from the fixture, with no session:
 
 ```sh
-node server/web.mjs serve 47390 --fixture tests/fixtures/snapshot.json
+node server/web.mjs serve 27390 --fixture tests/fixtures/snapshot.json
 ```
 
-Then open `http://127.0.0.1:47390/`. With that server running, `npm run dev` in `web/` serves the page with hot reload. To watch live motion, `node scripts/web-demo.mjs` posts two changing sessions.
+Then open `http://127.0.0.1:27390/`. With that server running, `npm run dev` in `web/` serves the page with hot reload. To watch live motion, `node scripts/web-demo.mjs` posts two changing sessions.
 
 Server tests run with `node --test 'tests/web/*.test.mjs'`, because `claude plugin test` has no Node. For screenshots in light, dark, at phone width, with the palette and with a call's details open, which also report script errors, sideways scrolling, broken navigation (rail links, back button, deep links, the `/` key) and widgets without help:
 

@@ -9,7 +9,7 @@ import { CATEGORIES } from './i18n'
 import type { Category } from './i18n'
 import { cfg, INIT, isLive, listening, liveStatus, liveTurn, PANE, rank, shapeInsights, VIEWS } from './state'
 import { stepRows, turnSpan } from './steps'
-import { BUCKET_COLOR, bucketName, cells, dur, focusList, liveBuckets, needsYou, shares, sparkline, topCounts } from './insights'
+import { BUCKET_COLOR, bucketName, cacheCost, cacheLeftMs, cacheState, cells, COMPACT_NEAR, COMPACT_SOON, compactPct, dur, focusList, liveBuckets, needsYou, shares, sparkline, topCounts, TTL_MS } from './insights'
 import { learnedItems, lt, totals, typicalCompact } from './learn'
 import { droppedLines, editLine, isFlagged, lineText } from './testreview'
 import { openBrowser, openUrl, setPane } from './web'
@@ -147,13 +147,18 @@ async function drawFresh($: EngineInterface, e: RenderInput<'Pane'>) {
   // Details off cuts long texts to the room they have; on, they are drawn whole.
   const cut = (s: string, n: number) => (lay.isDetailed || width(s) <= n ? s : `${clip(s, n - 1)}…`)
   const isStale = (c: Check) => c.result !== 'running' && touched.editedAt > c.at
-  const bar = (part: number, color: string) => (
-    <Text>
-      <Text dimColor>▕</Text>
-      <Text color={color}>{smoothBar(part, barRoom)}</Text>
-      <Text dimColor>▏</Text>
-    </Text>
-  )
+  // `tick`: a mark at that share of the bar, for a threshold the value runs up to.
+  const bar = (part: number, color: string, tick?: number) => {
+    const cells = smoothBar(part, barRoom)
+    const at = tick === undefined ? -1 : Math.min(barRoom - 1, Math.floor(tick * barRoom))
+    return (
+      <Text>
+        <Text dimColor>▕</Text>
+        {at < 0 ? <Text color={color}>{cells}</Text> : <Text><Text color={color}>{cells.slice(0, at)}</Text>╎<Text color={color}>{cells.slice(at + 1)}</Text></Text>}
+        <Text dimColor>▏</Text>
+      </Text>
+    )
+  }
   // A status word on a coloured ground, as the mockup's chips.
   const chip = (label: string, color: string) => (
     <Text backgroundColor={color} color="black" bold>
@@ -206,7 +211,7 @@ async function drawFresh($: EngineInterface, e: RenderInput<'Pane'>) {
   // Below what needs the person: what is worth a look, most important first.
   const learnedFocus = learnedItems(learnt, { percent: usage.context.percent, window: usage.context.window, model: m.model, effort: m.effort, calls: ins.turnCalls })
   const isCurrent = (n: Note) => n.at !== undefined && n.at >= (m.turnAt ?? 0)
-  const found = focusList({ ins, doing, agents: list, percent: usage.context.percent, window: usage.context.window, tokens: usage.context.tokens, now, learned: learnedFocus, base: cfg.base, edited: touched.edited, testReview: reviewed, leaks: cfg.leaks }).filter(x => !dismissed.has(x.key))
+  const found = focusList({ ins, doing, agents: list, percent: usage.context.percent, window: usage.context.window, tokens: usage.context.tokens, usd: usage.cost?.usd, now, learned: learnedFocus, base: cfg.base, edited: touched.edited, testReview: reviewed, leaks: cfg.leaks }).filter(x => !dismissed.has(x.key))
   const insightItems: Item[] = found.slice(0, lay.isDetailed ? found.length : FOCUS_SHOWN).map(x => ({
     key: x.key,
     row: (
@@ -410,6 +415,12 @@ async function drawFresh($: EngineInterface, e: RenderInput<'Pane'>) {
   )
 
   const pct = usage.context.percent
+  // Where the auto-compact threshold is known the gauge warns against it, not against the window.
+  const toCompact = compactPct(usage.context.tokens, ins.compactAt)
+  const ctxColor = toCompact === undefined ? (isHigh(pct ?? 0) ? 'red' : 'green') : toCompact >= COMPACT_SOON ? 'red' : toCompact >= COMPACT_NEAR ? 'yellow' : 'green'
+  const cache = cacheState(ins, now)
+  const cacheHit = ins.tokens.mainIn > 0 ? percent(ins.tokens.mainCached, ins.tokens.mainIn) : undefined
+  const cachePay = cache === undefined || cache === 'cold' ? undefined : cacheCost(ins, usage.context.tokens ?? ins.ctx.at(-1) ?? ins.lastTokens ?? 0)
   const usageBox = (
     <Box flexDirection="column" borderStyle="round" borderDimColor paddingX={1} flexGrow={1}>
       {title(t.usage)}
@@ -419,11 +430,25 @@ async function drawFresh($: EngineInterface, e: RenderInput<'Pane'>) {
           <Text dimColor>{t.unavailable}</Text>
         ) : (
           <Text>
-            {bar(pct / 100, isHigh(pct) ? 'red' : 'green')}
-            {String(pct).padStart(4)} % <Text dimColor>{usage.context.tokens === undefined ? '' : `${kilo(usage.context.tokens)} / ${kilo(usage.context.window)} · `}{t.compactedTimes(st.compactions)}</Text>
+            {bar(pct / 100, ctxColor, ins.compactAt && usage.context.window ? ins.compactAt / usage.context.window : undefined)}
+            {String(pct).padStart(4)} % <Text dimColor>{usage.context.tokens === undefined ? '' : `${kilo(usage.context.tokens)} / ${kilo(usage.context.window)} · `}{toCompact === undefined ? '' : `${t.ofAutoCompact(toCompact)} · `}{t.compactedTimes(st.compactions)}{ins.reclaimed ? ` −${kilo(ins.reclaimed)}` : ''}</Text>
           </Text>
         )}
       </Text>
+      {(cache !== undefined || cacheHit !== undefined) && (
+        <Text>
+          {fit(t.cacheWord, 18)}
+          {cache === undefined || ins.cacheAt === undefined || ins.cacheTtl === undefined ? (
+            <Text dimColor>{t.unknown}</Text>
+          ) : (
+            <Text color={cache === 'warm' ? 'green' : cache === 'expiring' ? 'yellow' : 'red'}>
+              {bar((cacheLeftMs(ins, now) ?? 0) / TTL_MS[ins.cacheTtl], cache === 'warm' ? 'green' : 'yellow')} {t.cacheStates[cache]} <Text dimColor>{ins.cacheTtl}{cache === 'cold' ? '' : ` · ${t.cacheUntil(clockTime(ins.cacheAt + TTL_MS[ins.cacheTtl]))}`}</Text>
+            </Text>
+          )}
+          {cacheHit !== undefined && <Text dimColor> · {t.cacheHit(cacheHit)}</Text>}
+        </Text>
+      )}
+      {cachePay && <Text dimColor>{fit('', 18)}{t.cacheNext(cachePay.read.toFixed(2), cachePay.write.toFixed(2))}</Text>}
       {usage.cost && <Text>{fit(t.costWord, 18)}${usage.cost.usd.toFixed(2)}</Text>}
       {adv.calls > 0 && <Text>{fit('fable', 18)}{t.calls} {adv.calls}{cfg.advisorBudget > 0 ? `/${cfg.advisorBudget}` : ''} · {t.advisorTokens(kilo(adv.tokensIn ?? 0), kilo(adv.tokensOut ?? 0))}</Text>}
       {usage.rateLimits.map(r => (
@@ -692,7 +717,7 @@ async function drawFresh($: EngineInterface, e: RenderInput<'Pane'>) {
       { key: 'skills', node: skillBox, isUrgent: false, at: latest(...loaded.map(s => s.at)) },
       { key: 'advisor', node: advisorBox, isUrgent: !!verdict && !verdict.ok && !verdict.isSent, at: verdict?.at ?? 0 },
       { key: 'changes', node: changes, isUrgent: checked.some(c => c.result === 'failed' && !isStale(c)), at: latest(touched.editedAt, ...checked.map(c => c.at)) },
-      { key: 'usage', node: usageBox, isUrgent: isHigh(pct ?? 0) || usage.rateLimits.some(r => isHigh(r.percentUsed)), at: 0 },
+      { key: 'usage', node: usageBox, isUrgent: ctxColor === 'red' || usage.rateLimits.some(r => isHigh(r.percentUsed)), at: 0 },
     ].filter(s => s.node && !cfg.hidden.includes(s.key) && (isClassic || s.isUrgent || !CALM_HIDDEN.includes(s.key))),
     now,
     isClassic,
