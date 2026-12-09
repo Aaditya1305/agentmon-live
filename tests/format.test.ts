@@ -55,6 +55,15 @@ test('findCheck reads Gradle tasks with a project path, flags and the Windows wr
   for (const [command, kind] of kinds) expect([command, findCheck(command)?.kind]).toEqual([command, kind])
 })
 
+test('findCheck recognizes RSpec, PHPUnit and Mix test commands', () => {
+  for (const command of ['rspec spec', 'bundle exec rspec', 'phpunit', 'vendor/bin/phpunit --filter WidgetTest', 'mix test test/widget_test.exs']) {
+    expect(findCheck(command)?.kind).toBe('test')
+  }
+  for (const command of ['rspec-helpers', 'bundle exec rspec-helpers', 'vendor/bin/phpunit-helper', 'mix test.watch']) {
+    expect(findCheck(command)).toBeUndefined()
+  }
+})
+
 test('findChecks lists every check in command order', () => {
   expect(findChecks('npm run lint && npm test').map(c => c.kind)).toEqual(['lint', 'test'])
   expect(findCheck('npm run lint && npm test')?.part).toBe('npm run lint')
